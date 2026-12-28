@@ -23,6 +23,7 @@ const chatNames = new Map();
 const seenMsgIds = new Set();
 const midStr = (x) => (x && typeof x === "object") ? (x.id ?? String(x)) : String(x ?? "");
 const senderNames = new Map();
+const knownChats = new Map(); // every chat the account belongs to (loaded at login, incl. silent ones)
 let client = null;
 
 function isTarget(rec) {
@@ -96,6 +97,22 @@ async function onLoggedIn() {
     } catch (e) { console.log("[message] handler error:", e.message); }
   });
   client.listen({ talk: true });
+  loadAllChats();
+}
+
+async function loadAllChats() {
+  try {
+    const talk = client && client.base && client.base.talk;
+    if (!talk || typeof talk.getAllChatMids !== "function") return;
+    const r = await talk.getAllChatMids({ request: { withMemberChats: true, withInvitedChats: false } });
+    const list = [...((r && r.memberChatMids) || []), ...((r && r.invitedChatMids) || [])];
+    for (const raw of list) {
+      const mid = midStr(raw);
+      const name = await resolveChatName(mid);
+      knownChats.set(mid, name);
+    }
+    console.log("[chats] loaded", knownChats.size, "chats");
+  } catch (e) { console.log("[chats] load failed:", e.message); }
 }
 
 async function startLogin() {
@@ -364,6 +381,7 @@ const server = http.createServer(async (req, res) => {
       }
       chats.set(m.chatMid, m.chatName || m.chatMid);
     }
+    for (const [id, name] of knownChats) if (!chats.has(id)) chats.set(id, name);
     return json({ senders: [...senders].map(([id, v]) => ({ id, name: v.name, chats: [...v.chats], lastText: v.lastText })), chats: [...chats].map(([id, name]) => ({ id, name })) });
   }
   if (url.pathname === "/api/messages") {
