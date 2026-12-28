@@ -212,8 +212,9 @@ h2{margin:4px 0} h3{margin:6px 0}
 <h3>設定流程（照順序）</h3>
 <div class="step"><span class="stepnum">1</span><b>來源群組</b><select id="srcSel"></select><button id="srcBtn">設定</button><span id="srcState"></span></div>
 <small>派單整合單從哪個群來（例：年青人派單主群）</small>
-<div class="step" style="margin-top:10px"><span class="stepnum">2</span><b>指定人物</b><input id="personFilter" placeholder="打字篩選名字" style="flex:0 1 150px"><select id="personSel"></select><button id="personBtn">設定</button><span id="personState"></span></div>
-<small>只抓這個人在來源群組發的訊息。<span class="warn">選定人物前，不擷取、不轉發任何訊息。</span>（名單是來源群組的全體成員，不用等他發言；可打字篩選）</small>
+<div class="step" style="margin-top:10px"><span class="stepnum">2</span><b>指定人物</b><input id="personInput" placeholder="打名字的一部分，例：小" style="flex:1;min-width:160px"><span id="personState"></span></div>
+<div id="personResults" style="margin:6px 0 0 34px"></div>
+<small>只抓這個人在來源群組發的訊息。<span class="warn">選定人物前，不擷取、不轉發任何訊息。</span>（名單是來源群組的全體成員，不用等他發言；打字後點名字就設定）</small>
 <div class="step" style="margin-top:10px"><span class="stepnum">3</span><b>搶單群組</b><select id="claimSel"></select><button id="claimBtn">設定</button><span id="claimState"></span></div>
 <small>喊單、接單、回報客人目的地上車／下車等資訊，送到這個群</small>
 <div class="step" style="margin-top:10px"><span class="stepnum">4</span><b>回報群組</b><select id="reportSel"></select><button id="reportBtn">設定</button><span id="reportState"></span></div>
@@ -295,22 +296,11 @@ async function refresh(){
   setOpts('fromSel', fromItems);
   // person dropdown: only senders seen in the source group
   window.__personNames = window.__personNames || {};
-  if (CFG.sourceChatId && window.__membersFor !== CFG.sourceChatId) {
+  if (CFG.sourceChatId && (window.__membersFor !== CFG.sourceChatId || (window.__members && window.__members.length === 0 && Date.now() - (window.__membersAt || 0) > 10000))) {
     window.__membersFor = CFG.sourceChatId;
-    window.__members = null;
-    fetch('/api/members?chat='+encodeURIComponent(CFG.sourceChatId)).then(function(r){return r.json();}).then(function(d){ window.__members = d.members || []; refresh(); }).catch(function(){ window.__members = []; });
+    window.__membersAt = Date.now();
+    fetch('/api/members?chat='+encodeURIComponent(CFG.sourceChatId)).then(function(r){return r.json();}).then(function(d){ window.__members = d.members || []; window.__membersAt = Date.now(); renderPersonResults(); }).catch(function(){ window.__members = []; });
   }
-  var persons;
-  if (window.__members && window.__membersFor === CFG.sourceChatId) {
-    persons = window.__members;
-  } else {
-    persons = data.senders.filter(function(x){ return !CFG.sourceChatId || (x.chats||[]).indexOf(CFG.sourceChatId)>=0; })
-      .map(function(x){ return {id:x.id, name:(x.name && x.name!==x.id) ? x.name : ('ID '+x.id.slice(0,10)+'…')}; });
-  }
-  var pf = document.getElementById('personFilter').value.trim();
-  if (pf) persons = persons.filter(function(x){ return x.name.indexOf(pf) >= 0; });
-  persons.forEach(function(x){ window.__personNames[x.id] = x.name; });
-  setOpts('personSel', persons, CFG.targetFromMid || undefined);
   if(CFG.sourceChatId) document.getElementById('srcSel').value = CFG.sourceChatId;
   if(CFG.claimChatId) document.getElementById('claimSel').value = CFG.claimChatId;
   if(CFG.reportChatId) document.getElementById('reportSel').value = CFG.reportChatId;
@@ -348,10 +338,27 @@ window.estimate = async function(i){
 };
 function selName(id){ var s=document.getElementById(id); return s.options[s.selectedIndex] ? s.options[s.selectedIndex].text : ''; }
 document.getElementById('srcBtn').onclick = function(){ var s=document.getElementById('srcSel'); if(!s.value){alert('先選群組');return;} postCfg({sourceChatId:s.value, sourceChatName:selName('srcSel')}); };
-document.getElementById('personBtn').onclick = function(){ var s=document.getElementById('personSel'); if(!s.value){alert('先選人物');return;} postCfg({targetFromMid:s.value, targetFromName:(window.__personNames||{})[s.value]||''}); };
+window.renderPersonResults = function(){
+  var box = document.getElementById('personResults'); if(!box) return;
+  var input = document.getElementById('personInput');
+  var q = input ? input.value.trim() : '';
+  var list = window.__members || [];
+  if (q) list = list.filter(function(x){ return x.name.indexOf(q) >= 0; });
+  list = list.slice(0, 12);
+  if (!window.__members) { box.innerHTML = '<small>成員名單載入中…</small>'; return; }
+  if (window.__members.length === 0) { box.innerHTML = '<small>成員名單讀不到，稍後自動重試</small>'; return; }
+  if (list.length === 0) { box.innerHTML = '<small>找不到符合的人</small>'; return; }
+  box.innerHTML = list.map(function(x){ return '<button class="gray" style="margin:2px" onclick="pickPerson(\''+x.id+'\')">'+esc(x.name)+'</button>'; }).join('');
+};
+window.pickPerson = function(id){
+  var m = (window.__members || []).filter(function(x){ return x.id === id; })[0];
+  if(!m) return;
+  postCfg({targetFromMid: m.id, targetFromName: m.name});
+  document.getElementById('personInput').value = '';
+};
 document.getElementById('claimBtn').onclick = function(){ var s=document.getElementById('claimSel'); if(!s.value){alert('先選群組');return;} postCfg({claimChatId:s.value, claimChatName:selName('claimSel')}); };
 document.getElementById('reportBtn').onclick = function(){ var s=document.getElementById('reportSel'); if(!s.value){alert('先選群組');return;} postCfg({reportChatId:s.value, reportChatName:selName('reportSel')}); };
-document.getElementById('personFilter').addEventListener('input', function(){ refresh(); });
+document.getElementById('personInput').addEventListener('input', function(){ renderPersonResults(); });
 document.getElementById('sendChat').onchange = function(){ window.__sendTouched = true; };
 document.getElementById('originBtn').onclick = async function(){
   var originAddress=document.getElementById('originAddr').value.trim();
