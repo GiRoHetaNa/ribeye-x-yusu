@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NAS 連線檢查</title>
+<style>
+  body { font-family: sans-serif; background:#111; color:#eee; padding:24px; font-size:18px; }
+  .ok { color:#4ade80; } .bad { color:#f87171; }
+  button { font-size:18px; padding:10px 20px; margin-top:12px; }
+  pre { white-space:pre-wrap; word-break:break-all; background:#222; padding:12px; border-radius:8px; }
+</style>
+</head>
+<body>
+<h2>NAS 派單橋接連線檢查</h2>
+<p>目標：<span id="target"></span></p>
+<p>狀態：<span id="status">尚未檢查</span></p>
+<button id="btn">重新檢查</button>
+<pre id="out"></pre>
+<p><a href="index.html" style="color:#93c5fd">← 回計時頁面</a></p>
+<script>
+  // NAS 橋接位址：Tailscale 優先，在家區網可用 192.168.1.60:8788
+  var NAS_BASE = 'http://100.89.88.57:8788';
+  document.getElementById('target').textContent = NAS_BASE;
+  async function check() {
+    var st = document.getElementById('status'), out = document.getElementById('out');
+    st.textContent = '檢查中…'; st.className = '';
+    try {
+      var r = await fetch(NAS_BASE + '/api/state', { cache: 'no-store' });
+      var j = await r.json();
+      st.textContent = '連得上（登入狀態：' + (j.state || '未知') + '）';
+      st.className = 'ok';
+      out.textContent = JSON.stringify(j, null, 2);
+    } catch (e) {
+      st.textContent = '連不上：' + e.message + '（確認手機 Tailscale 有開）';
+      st.className = 'bad';
+      out.textContent = '';
+    }
+  }
+  document.getElementById('btn').addEventListener('click', check);
+  check();
+</script>
+</body>
+</html>
