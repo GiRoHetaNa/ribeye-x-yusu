@@ -6,7 +6,7 @@
 import http from "node:http";
 import fs from "node:fs";
 import QRCode from "qrcode";
-import { loginWithQR } from "@evex-dev/linejs";
+import { loginWithQR, loginWithAuthToken } from "@evex-dev/linejs";
 import { FileStorage } from "@evex-dev/linejs/storage";
 
 const PORT = 8787;
@@ -20,15 +20,28 @@ const state = {
 };
 const messages = []; // {time, chatMid, chatName, fromMid, fromName, text, isMine}
 const chatNames = new Map();
+const seenMsgIds = new Set();
+const midStr = (x) => (x && typeof x === "object") ? (x.id ?? String(x)) : String(x ?? "");
 const senderNames = new Map();
 let client = null;
 
+function isTarget(rec) {
+  const bySender = config.targetFromMid && rec.fromMid === config.targetFromMid;
+  const byChat = config.targetChatId && rec.chatMid === config.targetChatId;
+  return !!(bySender || byChat);
+}
+
 function pushMessage(rec) {
+  if (rec.id) {
+    if (seenMsgIds.has(rec.id)) return;
+    seenMsgIds.add(rec.id);
+    if (seenMsgIds.size > 2000) { const it = seenMsgIds.values(); for (let i = 0; i < 500; i++) seenMsgIds.delete(it.next().value); }
+  }
   messages.push(rec);
   if (messages.length > 500) messages.splice(0, messages.length - 500);
   fs.appendFileSync("./messages.jsonl", JSON.stringify(rec) + "\n");
-  // Phase 1: designated-sender capture — only that person's messages go to the target list
-  if (config.targetFromMid && rec.fromMid === config.targetFromMid && !rec.isMine) {
+  // Phase 1: designated capture — by sender and/or by group chat
+  if (!rec.isMine && isTarget(rec)) {
     fs.appendFileSync("./target-messages.jsonl", JSON.stringify(rec) + "\n");
   }
 }
@@ -37,13 +50,55 @@ async function resolveChatName(mid) {
   if (chatNames.has(mid)) return chatNames.get(mid);
   try {
     const chat = await client.getChat(mid);
-    const name = chat?.name || mid;
+    const name = (chat && typeof chat.name === "string" && chat.name) ? chat.name : mid;
     chatNames.set(mid, name);
     return name;
   } catch { return mid; }
 }
 
+async function onLoggedIn() {
+  const profile = await client.getMyProfile();
+  state.profileName = profile.displayName;
+  state.myMid = midStr(profile.mid);
+  state.status = "logged_in";
+  try {
+    fs.writeFileSync("./token.txt", client.authToken, { mode: 0o600 });
+  } catch (e) { console.log("[login] token save failed:", e.message); }
+  console.log("[login] OK as", profile.displayName);
+  client.on("message", async (m) => {
+    try {
+      if (typeof m.text !== "string") return;
+      const chatMid = midStr(m.to);
+      const chatName = await resolveChatName(chatMid);
+      pushMessage({
+        id: m.id ? midStr(m.id) : null,
+        time: Date.now(),
+        chatMid,
+        chatName,
+        fromMid: midStr(m.from),
+        fromName: m.isMyMessage ? state.profileName : null,
+        text: m.text,
+        isMine: !!m.isMyMessage,
+      });
+    } catch (e) { console.log("[message] handler error:", e.message); }
+  });
+  client.listen({ talk: true });
+}
+
 async function startLogin() {
+  // Prefer the saved auth token (survives restarts); fall back to QR only if it fails.
+  try {
+    const saved = fs.existsSync("./token.txt") ? fs.readFileSync("./token.txt", "utf8").trim() : "";
+    if (saved) {
+      state.status = "token_login";
+      client = await loginWithAuthToken(saved, { device: "IOSIPAD", storage: new FileStorage("./storage.json") });
+      await onLoggedIn();
+      return;
+    }
+  } catch (e) {
+    console.log("[login] token login failed, falling back to QR:", e.message);
+    client = null;
+  }
   state.status = "waiting_qr";
   try {
     client = await loginWithQR(
@@ -62,36 +117,13 @@ async function startLogin() {
       },
       { device: "IOSIPAD", storage: new FileStorage("./storage.json") }
     );
-    const profile = await client.getMyProfile();
-    state.profileName = profile.displayName;
-    state.myMid = profile.mid;
-    state.status = "logged_in";
-    try {
-      fs.writeFileSync("./token.txt", client.authToken, { mode: 0o600 });
-    } catch (e) { console.log("[login] token save failed:", e.message); }
-    console.log("[login] OK as", profile.displayName);
-    client.on("message", async (m) => {
-      try {
-        if (typeof m.text !== "string") return;
-        const chatName = await resolveChatName(m.to);
-        pushMessage({
-          time: Date.now(),
-          chatMid: m.to,
-          chatName,
-          fromMid: m.from,
-          fromName: m.isMyMessage ? state.profileName : null,
-          text: m.text,
-          isMine: !!m.isMyMessage,
-        });
-      } catch (e) { console.log("[message] handler error:", e.message); }
-    });
-    client.listen({ talk: true });
+    await onLoggedIn();
   } catch (e) {
     state.status = "error";
     state.error = String(e && e.message || e);
     console.log("[login] failed:", state.error);
     // QR codes expire in ~30s: keep regenerating a fresh QR until login succeeds
-    if (!client || state.status !== "logged_in") {
+    if (state.status !== "logged_in") {
       state.qrUrl = null; state.pin = null;
       console.log("[login] retrying in 2s (fresh QR)...");
       setTimeout(() => { if (state.status !== "logged_in") startLogin(); }, 2000);
@@ -110,10 +142,11 @@ button{background:#06c755;color:#fff;border:0;border-radius:8px;padding:12px}</s
 <div id="main" style="display:none">
 <label>指定人物（發訊者）<select id="fromSel"><option value="">全部</option></select></label>
 <button id="targetBtn">把上面選的人設為「指定人物」（階段一擷取對象）</button>
+<button id="targetChatBtn">把下面選的聊天室設為「指定群組」（群內所有人訊息都擷取）</button>
 <div id="targetInfo"></div>
 <label>聊天室<select id="chatSel"><option value="">全部</option></select></label>
 <div id="list"></div>
-<h3>指定人物擷取清單（階段一）</h3>
+<h3>指定擷取清單（階段一）</h3>
 <div id="targetList">尚未設定指定人物</div>
 <p><a href="/fucktaxi" target="_blank">開啟 fucktaxi（已接入擷取面板）</a></p>
 <h3>固定出發地點（測試3）</h3>
@@ -156,9 +189,10 @@ async function refresh(){
   window.__msgs = msgs.slice().reverse();
   const cfg = await (await fetch('/api/config')).json();
   const oa=document.getElementById('originAddr'); if(document.activeElement!==oa) oa.value = cfg.originAddress||'';
-  document.getElementById('targetInfo').textContent = cfg.targetFromMid ? ('目前指定人物：'+(cfg.targetFromName||cfg.targetFromMid)) : '目前尚未設定指定人物';
+  const tp=[]; if(cfg.targetFromMid) tp.push('指定人物：'+(cfg.targetFromName||cfg.targetFromMid)); if(cfg.targetChatId) tp.push('指定群組：'+(cfg.targetChatName||cfg.targetChatId));
+  document.getElementById('targetInfo').textContent = tp.length ? ('目前擷取對象 — '+tp.join('；')) : '目前尚未設定擷取對象';
   const td = await (await fetch('/api/target-messages')).json();
-  document.getElementById('targetList').innerHTML = td.target ? (td.messages.slice().reverse().map(m=>'<div class="msg"><small>'+new Date(m.time).toLocaleTimeString()+'｜'+(m.chatName||'')+'</small><br>'+String(m.text).replace(/</g,'&lt;')+'</div>').join('') || '已設定，尚無訊息') : '尚未設定指定人物';
+  document.getElementById('targetList').innerHTML = td.target ? (td.messages.slice().reverse().map(m=>'<div class="msg"><small>'+new Date(m.time).toLocaleTimeString()+'｜'+(m.chatName||'')+'</small><br>'+String(m.text).replace(/</g,'&lt;')+'</div>').join('') || '已設定，尚無訊息') : '尚未設定擷取對象';
 }
 window.estimate = async (i)=>{
   const m = window.__msgs[i]; if(!m) return;
@@ -176,6 +210,14 @@ document.getElementById('targetBtn').onclick = async ()=>{
   const name=sel.options[sel.selectedIndex].text;
   const r=await (await fetch('/api/config',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({targetFromMid:sel.value,targetFromName:name})})).json();
   alert(r.ok?('已設定指定人物：'+name):'設定失敗');
+  refresh();
+};
+document.getElementById('targetChatBtn').onclick = async ()=>{
+  const sel=document.getElementById('chatSel');
+  if(!sel.value){alert('先在下面選一個聊天室');return;}
+  const name=sel.options[sel.selectedIndex].text;
+  const r=await (await fetch('/api/config',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({targetChatId:sel.value,targetChatName:name})})).json();
+  alert(r.ok?('已設定指定群組：'+name):'設定失敗');
   refresh();
 };
 document.getElementById('originBtn').onclick = async ()=>{
@@ -198,8 +240,8 @@ setInterval(refresh, 3000); refresh();
 </script></body></html>`;
 
 // ---- Test 3: fixed origin -> estimate driving time to an address in a message -> shout text
-let config = { originAddress: "", targetFromMid: "", targetFromName: "" };
-try { config = JSON.parse(fs.readFileSync("./config.json", "utf8")); } catch {}
+let config = { originAddress: "", targetFromMid: "", targetFromName: "", targetChatId: "", targetChatName: "" };
+try { config = { ...config, ...JSON.parse(fs.readFileSync("./config.json", "utf8")) }; } catch {}
 const geoCache = new Map();
 async function geocode(addr) {
   if (geoCache.has(addr)) return geoCache.get(addr);
@@ -244,20 +286,20 @@ const server = http.createServer(async (req, res) => {
     return json(messages.filter(m => (!from || m.fromMid === from) && (!chat || m.chatMid === chat)));
   }
   if (url.pathname === "/api/target-messages") {
-    if (!config.targetFromMid) return json({ target: null, messages: [] });
-    return json({ target: { mid: config.targetFromMid, name: config.targetFromName }, messages: messages.filter(m => m.fromMid === config.targetFromMid && !m.isMine) });
+    if (!config.targetFromMid && !config.targetChatId) return json({ target: null, messages: [] });
+    return json({ target: { mid: config.targetFromMid, name: config.targetFromName, chatId: config.targetChatId, chatName: config.targetChatName, label: [config.targetFromName, config.targetChatName].filter(Boolean).join(" ＋ ") }, messages: messages.filter(m => !m.isMine && isTarget(m)) });
   }
   if (url.pathname === "/fucktaxi") {
     if (!fs.existsSync("./fucktaxi.html")) { res.writeHead(404); res.end("fucktaxi.html not deployed"); return; }
     let html = fs.readFileSync("./fucktaxi.html", "utf8");
-    const panel = `<script>(function(){var box=document.createElement('div');box.style.cssText='position:fixed;right:8px;bottom:8px;z-index:99999;width:min(92vw,380px);background:#111;color:#fff;border-radius:10px;padding:10px;font-family:sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.4)';box.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center"><b>派單擷取（階段一）</b><button id="ftToggle" style="background:#06c755;color:#fff;border:0;border-radius:6px;padding:4px 10px">收合</button></div><div id="ftBody" style="max-height:40vh;overflow:auto;margin-top:6px;font-size:14px;white-space:pre-wrap">載入中…</div>';document.body.appendChild(box);var open=true;box.querySelector('#ftToggle').onclick=function(){open=!open;box.querySelector('#ftBody').style.display=open?'block':'none';this.textContent=open?'收合':'展開';};async function poll(){try{var d=await(await fetch('/api/target-messages')).json();var b=box.querySelector('#ftBody');if(!d.target){b.textContent='尚未設定指定人物（到橋接頁設定）';return;}b.innerHTML='<small>指定人物：'+(d.target.name||d.target.mid)+'｜共 '+d.messages.length+' 則</small>'+(d.messages.slice().reverse().map(function(m){return '<div style="border-top:1px solid #333;padding:6px 0"><small>'+new Date(m.time).toLocaleTimeString()+'｜'+(m.chatName||'')+'</small><br>'+String(m.text).replace(/</g,'&lt;')+'</div>';}).join('')||'<br>尚無訊息');}catch(e){}}setInterval(poll,3000);poll();})();</script>`;
+    const panel = `<script>(function(){var box=document.createElement('div');box.style.cssText='position:fixed;right:8px;bottom:8px;z-index:99999;width:min(92vw,380px);background:#111;color:#fff;border-radius:10px;padding:10px;font-family:sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.4)';box.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center"><b>派單擷取（階段一）</b><button id="ftToggle" style="background:#06c755;color:#fff;border:0;border-radius:6px;padding:4px 10px">收合</button></div><div id="ftBody" style="max-height:40vh;overflow:auto;margin-top:6px;font-size:14px;white-space:pre-wrap">載入中…</div>';document.body.appendChild(box);var open=true;box.querySelector('#ftToggle').onclick=function(){open=!open;box.querySelector('#ftBody').style.display=open?'block':'none';this.textContent=open?'收合':'展開';};async function poll(){try{var d=await(await fetch('/api/target-messages')).json();var b=box.querySelector('#ftBody');if(!d.target){b.textContent='尚未設定擷取對象（到橋接頁設定指定人物或群組）';return;}b.innerHTML='<small>擷取對象：'+(d.target.label||d.target.name||d.target.chatName||'')+'｜共 '+d.messages.length+' 則</small>'+(d.messages.slice().reverse().map(function(m){return '<div style="border-top:1px solid #333;padding:6px 0"><small>'+new Date(m.time).toLocaleTimeString()+'｜'+(m.chatName||'')+'</small><br>'+String(m.text).replace(/</g,'&lt;')+'</div>';}).join('')||'<br>尚無訊息');}catch(e){}}setInterval(poll,3000);poll();})();</script>`;
     html = html.includes("</body>") ? html.replace("</body>", panel + "</body>") : html + panel;
     res.writeHead(200, { "content-type": "text/html; charset=utf-8" }); res.end(html); return;
   }
   if (url.pathname === "/api/config") {
     if (req.method === "POST") {
       let body = ""; req.on("data", c => body += c); req.on("end", () => {
-        try { const b = JSON.parse(body); if ("originAddress" in b) config.originAddress = b.originAddress || ""; if ("targetFromMid" in b) config.targetFromMid = b.targetFromMid || ""; if ("targetFromName" in b) config.targetFromName = b.targetFromName || ""; fs.writeFileSync("./config.json", JSON.stringify(config)); return json({ ok: true }); }
+        try { const b = JSON.parse(body); if ("originAddress" in b) config.originAddress = b.originAddress || ""; if ("targetFromMid" in b) config.targetFromMid = b.targetFromMid || ""; if ("targetFromName" in b) config.targetFromName = b.targetFromName || ""; if ("targetChatId" in b) config.targetChatId = b.targetChatId || ""; if ("targetChatName" in b) config.targetChatName = b.targetChatName || ""; fs.writeFileSync("./config.json", JSON.stringify(config)); return json({ ok: true }); }
         catch (e) { return json({ ok: false, error: String(e.message || e) }, 400); }
       });
       return;
