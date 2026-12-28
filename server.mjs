@@ -61,7 +61,8 @@ async function resolveUserName(mid) {
   if (senderNames.has(mid)) return senderNames.get(mid);
   try {
     let name = null;
-    if (typeof client.getContact === "function") { const c = await client.getContact(mid); name = (c && (c.displayName || c.name)) || null; }
+    const talk = client && client.base && client.base.talk;
+    if (talk && typeof talk.getContact === "function") { const c = await talk.getContact({ mid }); name = (c && c.displayName) || null; }
     if (!name && typeof client.getProfile === "function") { const p = await client.getProfile(mid); name = (p && p.displayName) || null; }
     if (name) senderNames.set(mid, name);
     return name;
