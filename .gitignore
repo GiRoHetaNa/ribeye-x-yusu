@@ -1,0 +1,11 @@
+node_modules/
+storage.json
+token.txt
+config.json
+messages.jsonl
+target-messages.jsonl
+qr.png
+nas-qr.png
+*.log
+*.pid
+.env
