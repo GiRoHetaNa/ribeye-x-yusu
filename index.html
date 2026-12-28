@@ -1,0 +1,1931 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>腦殘司機救星（結帳寄信測試版）</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Google Fonts: Noto Sans TC、Noto Serif TC 與 JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;700;900&display=swap" rel="stylesheet">
+    <!-- 引入 Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans TC"', 'sans-serif'],
+                        serif: ['"Noto Serif TC"', 'Georgia', '"Times New Roman"', 'serif'],
+                        mono: ['"JetBrains Mono"', 'monospace'],
+                    },
+                    colors: {
+                        /* 低彩度護眼霧炭灰配色 */
+                        eye: {
+                            bg: '#121417',        /* 主背景 */
+                            card: '#1A1D21',      /* 卡片底色 */
+                            elevated: '#24282E',  /* 次級按鈕與輸入框底色 */
+                            border: '#2F343D',    /* 柔和低對比邊框 */
+                            text: '#E2E5EA',      /* 柔霧白主文字 */
+                            muted: '#8B929E',     /* 低彩度輔助文字 */
+                            sage: '#6E9987',      /* 低飽和度鼠尾草綠 */
+                            sageBg: '#1E2A25',
+                            amber: '#B89154',     /* 低飽和度暖琥珀 */
+                            amberBg: '#2B241B',
+                            rose: '#B56B6B',      /* 低飽和度乾燥玫瑰 */
+                            roseBg: '#2B1E1F',
+                            slateBlue: '#6985A1'  /* 低飽和度霧霾藍 */
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        html, body {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100dvh;
+            overflow: hidden;
+            overscroll-behavior: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        main {
+            overscroll-behavior: contain;
+            -webkit-overflow-scrolling: touch;
+        }
+        .safe-top {
+            padding-top: max(18px, calc(env(safe-area-inset-top, 0px) + 6px));
+        }
+        .safe-bottom-scroll {
+            padding-bottom: calc(160px + env(safe-area-inset-bottom, 0px));
+        }
+        /* 金額與里程數專用襯線字體，避免 1 與 I 混淆 */
+        .font-num-serif {
+            font-family: "Noto Serif TC", Georgia, "Times New Roman", serif;
+            font-variant-numeric: lining-nums tabular-nums;
+        }
+        /* 方塊一：靠左對齊，下方「救星」撐滿上方「腦殘司機」四字總寬 */
+        .brand-row-top {
+            font-size: 11px;
+            line-height: 1.05;
+            letter-spacing: 0.03em;
+            white-space: nowrap;
+        }
+        .brand-row-bottom {
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+            font-size: 20px;
+            line-height: 1.04;
+            margin-top: 1px;
+            white-space: nowrap;
+        }
+        /* 頂部四格緊湊比例：方塊一縮減留白，方塊二三四均勻置中 */
+        .top-four-grid {
+            display: grid;
+            grid-template-columns: auto minmax(0, 1.05fr) minmax(0, 1.2fr) minmax(0, 1.15fr);
+            gap: 6px;
+            align-items: stretch;
+        }
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type="number"] {
+            -moz-appearance: textfield;
+        }
+    </style>
+</head>
+<body class="bg-eye-bg text-eye-text flex flex-col antialiased select-none">
+
+    <!-- ==================== 頂部四方塊導覽列（避開手機狀態列） ==================== -->
+    <header class="shrink-0 z-30 bg-eye-bg/95 backdrop-blur border-b border-eye-border safe-top px-3 pb-2">
+        <div class="max-w-md mx-auto top-four-grid">
+
+            <!-- 方塊一：腦殘司機 / 救星（靠左、上下兩行左右邊界對齊）＋ 整合重設功能 -->
+            <button id="box-brand-reset" type="button" onclick="handleBrandBoxClick()" title="點按重設本趟（有行程資料時）" class="bg-eye-card hover:bg-eye-elevated border border-eye-border rounded-xl px-2 py-1 flex flex-col justify-center items-start text-left transition active:scale-[0.98] shrink-0">
+                <span class="brand-row-top font-bold text-eye-text">腦殘司機</span>
+                <span id="brand-bottom-text" class="brand-row-bottom font-black text-eye-amber"><span>救</span><span>星</span></span>
+            </button>
+
+            <!-- 方塊二：GPS開關與狀態（水平置中、對齊基準線） -->
+            <button id="btn-toggle-gps-box" type="button" onclick="toggleGpsMode()" class="rounded-xl px-1.5 py-1 border flex flex-col justify-center items-center text-center transition active:scale-[0.98] min-w-0 bg-eye-elevated border-eye-border text-eye-text">
+                <span id="gps-toggle-line" class="text-[11px] font-extrabold leading-tight truncate w-full">開啟GPS</span>
+                <span id="gps-status-line" class="text-[11px] font-bold leading-tight mt-0.5 text-eye-muted truncate w-full">GPS關閉中</span>
+            </button>
+
+            <!-- 方塊三：里程累積（水平置中、與方塊四統一基準線） -->
+            <div class="bg-eye-card border border-eye-border rounded-xl px-1.5 py-1 flex flex-col justify-center items-center text-center min-w-0">
+                <span class="text-[10px] font-bold text-eye-muted leading-tight">里程累積</span>
+                <div class="mt-0.5 flex items-baseline justify-center gap-0.5 whitespace-nowrap leading-none">
+                    <span id="header-gps-km" class="font-num-serif text-base font-extrabold text-eye-sage tracking-tight leading-none">0.0</span>
+                    <span class="text-[10px] font-bold text-eye-muted leading-none">km</span>
+                </div>
+            </div>
+
+            <!-- 方塊四：今日金額累積（水平置中、與方塊三統一基準線） -->
+            <button type="button" onclick="openAccountAndRatesModal('history')" class="bg-eye-card hover:bg-eye-elevated border border-eye-border rounded-xl px-1.5 py-1 flex flex-col justify-center items-center text-center transition active:scale-[0.98] min-w-0">
+                <span class="text-[10px] font-bold text-eye-muted leading-tight truncate w-full">今日 <strong id="header-trip-count" class="font-num-serif text-eye-sage">0筆</strong></span>
+                <span id="header-total-income" class="font-num-serif text-base font-extrabold text-eye-amber leading-none mt-0.5 truncate w-full">$0</span>
+            </button>
+
+        </div>
+    </header>
+
+    <!-- ==================== 主操作容器 ==================== -->
+    <main class="flex-1 min-h-0 overflow-y-auto max-w-md w-full mx-auto px-3.5 pt-2 pb-3 flex flex-col">
+
+        <!-- ============================================================
+             階段一：等待接客（上方緊湊排版、客人上車推到底部）
+             ============================================================ -->
+        <div id="stage-waiting" class="flex-1 flex flex-col gap-2">
+            <!-- 上半部緊湊區塊 -->
+            <div class="flex flex-col gap-2">
+                <!-- 派單輸入（含輸入成功視覺回饋） -->
+                <div id="dispatcher-card" class="bg-eye-card border border-eye-border rounded-2xl px-3 py-1.5 flex items-center justify-between gap-2 transition-colors">
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <label for="input-dispatcher" class="text-xs font-bold text-eye-muted">派單</label>
+                        <span id="dispatcher-saved-badge" class="hidden px-1.5 py-0.5 rounded bg-eye-sageBg border border-eye-sage/60 text-[10px] font-bold text-eye-sage">✓ 已記錄</span>
+                    </div>
+                    <input type="text" id="input-dispatcher" placeholder="例如：肋眼三分熟" oninput="updateDispatcherName()" onchange="confirmDispatcherSaved()" onkeydown="handleDispatcherKeydown(event)" class="flex-1 min-w-0 bg-eye-bg border border-eye-border focus:border-eye-sage rounded-xl px-3 py-1 text-sm font-bold text-eye-text focus:outline-none transition-colors">
+                    <button type="button" onclick="clearDispatcherName()" class="px-2.5 py-1 rounded-lg bg-eye-elevated text-[11px] font-bold text-eye-muted hover:text-eye-text shrink-0">清除</button>
+                </div>
+
+                <!-- 第一層：叫車類型選擇（預約 / 隨時 / 店家） -->
+                <div class="space-y-1">
+                    <div class="flex items-center justify-between px-0.5">
+                        <span class="text-xs font-bold text-eye-muted">1. 選擇叫車類型</span>
+                        <span id="mode-rate-hint" class="text-[11px] text-eye-muted">預約緩衝 <span class="font-num-serif">5</span> 分 · 超時 <span class="font-num-serif">$5</span>/分</span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button id="btn-type-reserved" onclick="setBookingType('reserved')" class="px-3 py-2 rounded-xl border flex items-center justify-between transition bg-eye-amberBg border-eye-amber text-eye-text">
+                            <span class="font-bold text-sm">預約</span>
+                            <i data-lucide="calendar-clock" class="w-4 h-4 text-eye-amber shrink-0"></i>
+                        </button>
+
+                        <button id="btn-type-ondemand" onclick="setBookingType('ondemand')" class="px-3 py-2 rounded-xl border flex items-center justify-between transition bg-eye-card border-eye-border text-eye-muted">
+                            <span class="font-bold text-sm">隨時</span>
+                            <i data-lucide="zap" class="w-4 h-4 text-eye-slateBlue shrink-0"></i>
+                        </button>
+
+                        <button id="btn-type-store" onclick="setBookingType('store')" class="px-3 py-2 rounded-xl border flex items-center justify-between transition bg-eye-card border-eye-border text-eye-muted">
+                            <span class="font-bold text-sm">店家</span>
+                            <i data-lucide="store" class="w-4 h-4 text-eye-sage shrink-0"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 第二層：抵達上車點等客計時器（緊湊橫向雙欄，無即時金額） -->
+                <div class="bg-eye-card border border-eye-border rounded-2xl p-2.5 flex flex-col gap-1.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-bold text-eye-muted">2. 到上車點等客計時</span>
+                        <span id="wait-buffer-badge" class="text-xs px-2 py-0.5 rounded-md bg-eye-elevated text-eye-amber font-medium">
+                            緩衝剩餘 <span class="font-num-serif">05:00</span>
+                        </span>
+                    </div>
+
+                    <div class="flex items-end justify-between gap-2 py-0.5">
+                        <div>
+                            <div class="text-[11px] text-eye-muted leading-none">已等待時間</div>
+                            <div id="wait-timer-display" class="font-mono text-3xl font-extrabold tracking-tight text-eye-text leading-tight mt-0.5">00:00</div>
+                        </div>
+                        <div class="text-right">
+                            <div class="text-[11px] text-eye-muted leading-none">等客超時</div>
+                            <div id="wait-overtime-mins" class="text-sm font-bold text-eye-amber leading-tight mt-1">超時 <span class="font-num-serif">0</span> 分鐘</div>
+                        </div>
+                    </div>
+
+                    <!-- 開始計時與放大不同色的 +/- 1 分鐘微調 -->
+                    <div class="flex items-center gap-2">
+                        <button id="btn-toggle-prewait" onclick="togglePreWaitTimer()" class="flex-1 py-2.5 px-3 rounded-xl bg-eye-elevated hover:bg-eye-border border border-eye-border text-eye-text font-bold text-sm flex items-center justify-center gap-2 transition active:scale-[0.98]">
+                            <i data-lucide="clock" class="w-4 h-4 text-eye-amber"></i>
+                            <span id="btn-toggle-prewait-text">開始計時</span>
+                        </button>
+                        <button onclick="adjustPreWaitSeconds(-60)" class="py-2.5 px-3.5 rounded-xl bg-eye-roseBg hover:bg-eye-rose/25 border border-eye-rose/70 text-sm font-num-serif font-extrabold text-eye-rose active:scale-95 transition">-1分</button>
+                        <button onclick="adjustPreWaitSeconds(60)" class="py-2.5 px-3.5 rounded-xl bg-eye-sageBg hover:bg-eye-sage/25 border border-eye-sage/70 text-sm font-num-serif font-extrabold text-eye-sage active:scale-95 transition">+1分</button>
+                    </div>
+                </div>
+
+                <!-- 開車音樂頻道導流區（緊湊單列） -->
+                <button type="button" onclick="openTokyoFlowBeats()" class="w-full py-2 px-3 rounded-xl bg-eye-card hover:bg-eye-elevated border border-eye-border text-eye-text flex items-center justify-between gap-2 transition active:scale-[0.99]">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <i data-lucide="music" class="w-4 h-4 text-eye-amber shrink-0"></i>
+                        <span class="text-xs font-bold text-eye-text truncate">開車音樂 · @Tokyo-FlowBeats</span>
+                        <span class="text-[10px] text-eye-muted truncate hidden xs:inline">免費</span>
+                    </div>
+                    <i data-lucide="external-link" class="w-4 h-4 text-eye-muted shrink-0"></i>
+                </button>
+            </div>
+
+            <!-- 底部全寬大按鈕：客人上車 -->
+            <button onclick="handlePassengerBoard()" class="mt-auto w-full py-3.5 rounded-2xl bg-eye-sageBg hover:bg-eye-sage/30 border-2 border-eye-sage text-eye-text font-bold text-base flex items-center justify-center gap-2 transition active:scale-[0.99]">
+                <i data-lucide="user-check" class="w-5 h-5 text-eye-sage"></i>
+                <span>客人上車</span>
+            </button>
+        </div>
+
+        <!-- ============================================================
+             階段二：行程進行中（聚焦大金額看板 + 弱化說明）
+             ============================================================ -->
+        <div id="stage-riding" class="hidden flex-1 flex flex-col gap-2.5">
+            <div class="bg-eye-card border border-eye-border rounded-2xl p-3 flex flex-col gap-2">
+                <!-- 頂部狀態與醒目的行車時間 -->
+                <div class="flex items-center justify-between gap-2 border-b border-eye-border/60 pb-1.5">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                        <span id="ride-status-dot" class="w-2 h-2 rounded-full bg-eye-sage shrink-0"></span>
+                        <span id="ride-status-title" class="text-xs font-bold text-eye-sage truncate">行程進行中</span>
+                        <span id="highway-badge" class="hidden shrink-0 px-1.5 py-0.5 rounded bg-eye-amberBg border border-eye-amber text-[10px] font-bold text-eye-amber">
+                            走高速
+                        </span>
+                    </div>
+                    <span class="font-mono text-xs font-bold text-eye-slateBlue shrink-0">行車 <strong id="ride-elapsed-display" class="font-extrabold">00:00</strong></span>
+                </div>
+
+                <!-- 主視覺：即時大金額與放大明細列（無「即時累積總費用」標題） -->
+                <div class="bg-eye-bg border border-eye-amber/60 rounded-2xl px-3 py-3.5 text-center" aria-live="polite">
+                    <div id="ride-live-total-fare" class="font-num-serif text-5xl font-black text-eye-amber leading-none mb-2">$100</div>
+                    <div id="ride-live-fare-sub" class="text-sm font-bold text-eye-text font-num-serif">里程 $100 · 時間 $0（超時0分 + 中途0分）</div>
+                </div>
+
+                <!-- 若正在中途停等，顯示醒目的中途計時條與微調 -->
+                <div id="midstop-active-bar" class="hidden bg-eye-amberBg border border-eye-amber/70 rounded-xl px-3 py-2 flex items-center justify-between">
+                    <div>
+                        <div class="text-[11px] font-bold text-eye-amber">客人中途下車停等中（<span class="font-num-serif">$5</span>/分）</div>
+                        <div class="font-mono text-lg font-extrabold text-eye-text">
+                            <span id="midstop-timer-display">00:00</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <button onclick="adjustMidStopSeconds(-60)" class="px-3 py-2 rounded-lg bg-eye-roseBg border border-eye-rose/70 text-xs font-num-serif font-extrabold text-eye-rose">-1分</button>
+                        <button onclick="adjustMidStopSeconds(60)" class="px-3 py-2 rounded-lg bg-eye-sageBg border border-eye-sage/70 text-xs font-num-serif font-extrabold text-eye-sage">+1分</button>
+                    </div>
+                </div>
+
+                <!-- 費用說明與時間明細弱化收合 -->
+                <details class="bg-eye-bg/70 border border-eye-border/70 rounded-xl px-3 py-2 text-[11px] text-eye-muted">
+                    <summary class="cursor-pointer list-none flex items-center justify-between font-medium">
+                        <span id="ride-base-title">基本里程（<span class="font-num-serif">2</span>km內 <span id="ride-base-price" class="text-eye-text font-bold">$100</span>）</span>
+                        <span>費用說明 ▾</span>
+                    </summary>
+                    <div class="mt-2 pt-2 border-t border-eye-border/60 space-y-1 leading-relaxed">
+                        <div id="ride-over-rule">超過後 <span class="font-num-serif text-eye-text">$60 + $20/km</span></div>
+                        <div id="ride-extra-rule">公里數採無條件進位 · GPS精度放寬+10% · 里程補償+1.5%</div>
+                        <div id="passenger-wait-note">停等／超時 $5/分（未滿1分不計·合計未滿$10不收） · 預約緩衝 <span class="font-num-serif">5</span> 分鐘</div>
+                        <div id="ride-time-breakdown">目前時間費 $<span id="ride-total-time-fee">0</span>（超時<span class="font-num-serif">0</span>分 + 中途<span class="font-num-serif">0</span>分）</div>
+                    </div>
+                </details>
+            </div>
+
+            <!-- 底部兩顆大按鈕：1. 客人中途上下車  2. 客人下車 -->
+            <div class="mt-auto pt-1 space-y-2">
+                <button id="btn-midstop-toggle" onclick="toggleMidStop()" class="w-full py-3 px-4 rounded-2xl bg-eye-card hover:bg-eye-elevated border border-eye-amber/60 text-eye-text font-bold text-sm flex items-center justify-center gap-2 transition active:scale-[0.99]">
+                    <i data-lucide="pause-circle" class="w-5 h-5 text-eye-amber"></i>
+                    <span id="btn-midstop-text">客人中途上下車（累計 <span class="font-num-serif" id="midstop-mins-badge">0</span> 分）</span>
+                </button>
+
+                <button onclick="startCheckoutStep1()" class="w-full py-3.5 px-5 rounded-2xl bg-eye-roseBg hover:bg-eye-rose/30 border-2 border-eye-rose text-eye-text font-bold text-base flex items-center justify-center gap-2.5 transition active:scale-[0.99]">
+                    <i data-lucide="flag-triangle-right" class="w-5 h-5 text-eye-rose"></i>
+                    <span>客人下車（前往結帳）</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- ============================================================
+             階段三 · 第 1 層：輸入行駛幾公里
+             ============================================================ -->
+        <div id="stage-checkout-step1" class="hidden flex-1 flex flex-col gap-2.5">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-eye-amber">結帳步驟 1 / 2 · 輸入里程</span>
+                <button onclick="backToRiding()" class="text-xs px-2.5 py-1 rounded-lg bg-eye-card border border-eye-border text-eye-muted hover:text-eye-text">
+                    ← 返回行程
+                </button>
+            </div>
+
+            <div class="bg-eye-card border border-eye-border rounded-2xl p-4 flex flex-col gap-3">
+                <div>
+                    <label for="input-distance" class="block text-base font-bold text-eye-text">請問本次行駛幾公里？</label>
+                    <p id="step1-rule-desc" class="text-xs text-eye-muted mt-0.5"><span class="font-num-serif">2</span>公里內 <span class="font-num-serif">$100</span>；超過 <span class="font-num-serif">2km</span> 採無條件進位（基本 <span class="font-num-serif">$60 + $20/km</span>）</p>
+                </div>
+
+                <!-- 超大公里數輸入框（襯線字體） -->
+                <div class="relative flex items-center">
+                    <input type="number" id="input-distance" inputmode="decimal" step="0.01" min="0" placeholder="0.0" oninput="previewStep1Distance()" class="w-full bg-eye-bg border-2 border-eye-slateBlue rounded-2xl px-4 py-3 text-3xl font-num-serif font-extrabold text-eye-text focus:outline-none">
+                    <span class="absolute right-4 text-sm font-bold text-eye-muted">公里</span>
+                </div>
+
+                <!-- 即時進位與里程費試算提示 -->
+                <div id="step1-ceil-preview" class="bg-eye-bg/80 border border-eye-border rounded-xl px-3 py-2 flex items-center justify-between text-xs gap-2">
+                    <span class="text-eye-muted">未輸入預設以 <span class="font-num-serif">2</span> 公里內計算</span>
+                    <span class="font-num-serif font-bold text-eye-sage text-sm">里程費 $100</span>
+                </div>
+
+                <!-- 常用公里數快捷鍵 -->
+                <div class="grid grid-cols-5 gap-1.5">
+                    <button type="button" onclick="setQuickDistance(2)" class="py-2 rounded-xl bg-eye-elevated border border-eye-border text-xs font-num-serif font-bold text-eye-text active:scale-95">2km內</button>
+                    <button type="button" onclick="setQuickDistance(3)" class="py-2 rounded-xl bg-eye-elevated border border-eye-border text-xs font-num-serif font-bold text-eye-text active:scale-95">3km</button>
+                    <button type="button" onclick="setQuickDistance(5)" class="py-2 rounded-xl bg-eye-elevated border border-eye-border text-xs font-num-serif font-bold text-eye-text active:scale-95">5km</button>
+                    <button type="button" onclick="setQuickDistance(28.5)" class="py-2 rounded-xl bg-eye-elevated border border-eye-border text-xs font-num-serif font-bold text-eye-text active:scale-95">28.5km</button>
+                    <button type="button" onclick="setQuickDistance(48.5)" class="py-2 rounded-xl bg-eye-elevated border border-eye-border text-xs font-num-serif font-bold text-eye-text active:scale-95">48.5km</button>
+                </div>
+            </div>
+
+            <!-- 下方資訊方塊：幾點幾分上車 / 幾點幾分下車 / 行駛里程 -->
+            <div id="trip-summary-box" class="bg-eye-card border border-eye-border rounded-2xl p-3 grid grid-cols-3 gap-2 text-center">
+                <div class="bg-eye-bg/80 border border-eye-border/70 rounded-xl p-2">
+                    <div class="text-[11px] text-eye-muted">上車時間</div>
+                    <div id="summary-board-time" class="font-num-serif text-sm font-extrabold text-eye-text mt-0.5">--:--</div>
+                </div>
+                <div class="bg-eye-bg/80 border border-eye-border/70 rounded-xl p-2">
+                    <div class="text-[11px] text-eye-muted">下車時間</div>
+                    <div id="summary-alight-time" class="font-num-serif text-sm font-extrabold text-eye-text mt-0.5">--:--</div>
+                </div>
+                <div class="bg-eye-bg/80 border border-eye-border/70 rounded-xl p-2">
+                    <div class="text-[11px] text-eye-muted">行駛里程</div>
+                    <div id="summary-trip-km" class="font-num-serif text-sm font-extrabold text-eye-sage mt-0.5">0.0 km</div>
+                </div>
+            </div>
+
+            <div class="mt-auto pt-1">
+                <button onclick="goToCheckoutStep2()" class="w-full py-3.5 rounded-2xl bg-eye-sageBg hover:bg-eye-sage/30 border-2 border-eye-sage text-eye-text font-bold text-base flex items-center justify-center gap-2 transition active:scale-[0.99]">
+                    <span>下一步：計算車資</span>
+                    <i data-lucide="arrow-right" class="w-5 h-5 text-eye-sage"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- ============================================================
+             階段三 · 第 2 層：車資明細、收現金額與找零計算
+             ============================================================ -->
+        <div id="stage-checkout-step2" class="hidden flex-1 flex flex-col gap-2.5 safe-bottom-scroll">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-eye-sage">結帳步驟 2 / 2 · 收款與找零</span>
+                <button onclick="backToCheckoutStep1()" class="text-xs px-2.5 py-1 rounded-lg bg-eye-card border border-eye-border text-eye-muted hover:text-eye-text">
+                    ← 修改公里數
+                </button>
+            </div>
+
+            <!-- 上半部：精簡明細 + 應收總金額 -->
+            <div class="bg-eye-card border border-eye-border rounded-2xl p-3 space-y-1.5 text-xs">
+                <div class="flex justify-between text-eye-muted gap-2">
+                    <span id="chk-dist-detail">里程費（<span class="font-num-serif">2km</span>內）</span>
+                    <span class="font-num-serif font-bold text-eye-text shrink-0" id="chk-dist-fee">$100</span>
+                </div>
+                <div class="flex justify-between text-eye-muted gap-2">
+                    <span id="chk-wait-detail">等客超時（<span class="font-num-serif">0</span>分）</span>
+                    <span class="font-num-serif font-bold text-eye-text shrink-0" id="chk-wait-fee">$0</span>
+                </div>
+                <div class="flex justify-between text-eye-muted gap-2">
+                    <span id="chk-midstop-detail">中途上下車停等（<span class="font-num-serif">0</span>分）</span>
+                    <span class="font-num-serif font-bold text-eye-text shrink-0" id="chk-midstop-fee">$0</span>
+                </div>
+                <div id="chk-rebate-row" class="hidden justify-between text-eye-sage gap-2">
+                    <span id="chk-rebate-label">店家回金</span>
+                    <span class="font-num-serif font-bold shrink-0" id="chk-rebate-amount">$0</span>
+                </div>
+                <div class="flex items-center justify-between text-eye-muted pt-0.5">
+                    <span>其他加收（如國道費）</span>
+                    <div class="flex items-center gap-1">
+                        <span class="font-num-serif">$</span>
+                        <input type="number" id="input-extra-fee" inputmode="numeric" value="0" min="0" oninput="recalcStep2Total()" class="w-20 bg-eye-elevated border border-eye-border rounded px-2 py-1 text-right font-num-serif text-xs text-eye-text focus:outline-none">
+                    </div>
+                </div>
+
+                <div class="pt-2 border-t border-eye-border flex items-baseline justify-between">
+                    <span class="font-bold text-sm text-eye-text">應收總金額</span>
+                    <div class="font-num-serif text-3xl font-extrabold text-eye-amber">NT$ <span id="chk-total-fare">100</span></div>
+                </div>
+            </div>
+
+            <!-- 下半部：收現輸入 + 找零／尚差結果 -->
+            <div class="bg-eye-card border border-eye-border rounded-2xl p-3 space-y-2">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <label for="input-paid" class="text-xs font-bold text-eye-text">客人支付金額</label>
+                    <div class="flex gap-1.5">
+                        <button type="button" onclick="setExactPaid()" class="px-2 py-1 rounded-lg bg-eye-elevated text-[11px] text-eye-sage font-bold">剛好</button>
+                        <button type="button" onclick="setPaidAmount(500)" class="px-2 py-1 rounded-lg bg-eye-elevated text-[11px] font-num-serif font-bold text-eye-text">500</button>
+                        <button type="button" onclick="setPaidAmount(1000)" class="px-2 py-1 rounded-lg bg-eye-elevated text-[11px] font-num-serif font-bold text-eye-text">1000</button>
+                        <button type="button" onclick="addPaidAmount(100)" class="px-2 py-1 rounded-lg bg-eye-elevated text-[11px] font-num-serif font-bold text-eye-text">+100</button>
+                    </div>
+                </div>
+
+                <div class="relative flex items-center">
+                    <span class="absolute left-3.5 text-xs font-num-serif font-bold text-eye-muted">NT$</span>
+                    <input type="number" id="input-paid" inputmode="numeric" min="0" placeholder="輸入收現金額" oninput="calculateChange()" class="w-full bg-eye-bg border border-eye-border focus:border-eye-sage rounded-xl pl-11 pr-3 py-2 text-2xl font-num-serif font-bold text-eye-text focus:outline-none">
+                </div>
+
+                <!-- 應找零錢／尚差金額即時結果 -->
+                <div class="pt-2 border-t border-eye-border/80 flex items-center justify-between">
+                    <span id="change-status-label" class="text-sm font-bold text-eye-muted">應找零錢</span>
+                    <div id="chk-change-amount" class="font-num-serif text-2xl font-extrabold text-eye-sage">NT$ 0</div>
+                </div>
+            </div>
+
+            <!-- 完成結帳大按鈕 -->
+            <button onclick="completeCheckout()" class="w-full py-3.5 rounded-2xl bg-eye-sageBg hover:bg-eye-sage/30 border-2 border-eye-sage text-eye-text font-bold text-base flex items-center justify-center gap-2 transition active:scale-[0.99]">
+                <i data-lucide="check-circle-2" class="w-5 h-5 text-eye-sage"></i>
+                <span>完成結帳並開始下一趟</span>
+            </button>
+        </div>
+
+    </main>
+
+    <!-- ==================== 浮層：是否走高速提醒 ==================== -->
+    <div id="highway-modal" class="fixed inset-0 z-50 hidden bg-black/80 flex items-center justify-center p-4">
+        <div class="bg-eye-card border border-eye-border w-full max-w-xs rounded-2xl p-5 space-y-4">
+            <div class="space-y-1">
+                <h3 class="font-bold text-base text-eye-text">是否走高速？</h3>
+                <p class="text-xs text-eye-muted leading-relaxed">目前作為行程中提醒標記（車資暫不額外加減，預留後續收費機制）。</p>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+                <button onclick="confirmHighwayChoice(true)" class="py-3 rounded-xl bg-eye-elevated border border-eye-border text-sm font-bold text-eye-text">
+                    是（走高速）
+                </button>
+                <button onclick="confirmHighwayChoice(false)" class="py-3 rounded-xl bg-eye-amberBg border-2 border-eye-amber text-sm font-bold text-eye-amber">
+                    否（一般道路）
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 浮層：完成結帳轉頭看遺漏物品提醒 ==================== -->
+    <div id="left-behind-modal" class="fixed inset-0 z-50 hidden bg-black/80 flex items-center justify-center p-4">
+        <div class="bg-eye-card border border-eye-amber/70 w-full max-w-xs rounded-2xl p-5 space-y-4 text-center">
+            <div class="w-11 h-11 rounded-full bg-eye-amberBg border border-eye-amber/60 mx-auto flex items-center justify-center">
+                <i data-lucide="eye" class="w-5 h-5 text-eye-amber"></i>
+            </div>
+            <div class="space-y-1">
+                <h3 class="font-bold text-lg text-eye-text">請轉頭看，有無遺漏東西</h3>
+                <p id="copied-preview-text" class="text-xs font-num-serif font-bold text-eye-sage break-all pt-1">已複製回報</p>
+            </div>
+            <button onclick="closeLeftBehindModal()" class="w-full py-3 rounded-xl bg-eye-sageBg border-2 border-eye-sage text-sm font-bold text-eye-text">
+                知道了，開始下一趟
+            </button>
+        </div>
+    </div>
+
+    <!-- ==================== 浮層：今日紀錄 + 費率修改整合視窗 ==================== -->
+    <div id="account-rates-modal" class="fixed inset-0 z-50 hidden bg-black/80 flex items-center justify-center p-4">
+        <div class="bg-eye-card border border-eye-border w-full max-w-sm rounded-2xl max-h-[86dvh] flex flex-col">
+            <div class="p-4 border-b border-eye-border flex items-center justify-between gap-2">
+                <div>
+                    <h3 class="font-bold text-sm text-eye-text">今日營運紀錄與費率設定</h3>
+                    <p class="text-xs text-eye-muted mt-0.5">免費版 · 今日累計：<span class="font-num-serif font-bold text-eye-amber" id="modal-total-income">$0</span></p>
+                </div>
+                <button onclick="closeAccountAndRatesModal()" class="p-1.5 rounded-lg bg-eye-elevated text-eye-muted">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <!-- 主功能切換：今日紀錄 / 費率修改 -->
+            <div class="px-4 pt-3 grid grid-cols-2 gap-2 shrink-0">
+                <button id="main-tab-history" onclick="switchMainModalTab('history')" class="py-2 rounded-xl text-xs font-bold bg-eye-sageBg border border-eye-sage text-eye-sage">
+                    今日紀錄
+                </button>
+                <button id="main-tab-rates" onclick="switchMainModalTab('rates')" class="py-2 rounded-xl text-xs font-bold bg-eye-elevated border border-eye-border text-eye-muted">
+                    費率修改
+                </button>
+            </div>
+
+            <!-- 分頁 A：今日紀錄 -->
+            <div id="panel-main-history" class="p-4 overflow-y-auto flex-1 flex flex-col">
+                <div class="flex items-center justify-between mb-2.5">
+                    <span class="text-xs text-eye-muted">已結帳明細</span>
+                    <button onclick="clearHistory()" class="text-xs text-eye-rose hover:underline">清空紀錄</button>
+                </div>
+                <div id="history-list" class="space-y-2.5 flex-1"></div>
+            </div>
+
+            <!-- 分頁 B：費率修改 -->
+            <div id="panel-main-rates" class="hidden p-4 overflow-y-auto space-y-3 text-xs flex-1">
+                <!-- 結帳寄信資料收集（測試版） -->
+                <div class="p-3 rounded-xl bg-eye-bg border border-eye-border space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="font-bold text-eye-text">結帳寄信收集資料（測試）</span>
+                        <label class="flex items-center gap-1.5 text-eye-muted">
+                            <input type="checkbox" id="cfg-email-enabled" onchange="saveEmailTestConfigFromUI()" class="w-4 h-4">
+                            <span>啟用（預設開）</span>
+                        </label>
+                    </div>
+                    <div>
+                        <label class="block text-eye-muted mb-1">收件人 Email</label>
+                        <input type="email" id="cfg-email-to" onchange="saveEmailTestConfigFromUI()" class="w-full bg-eye-card border border-eye-border rounded-xl px-3 py-2 text-eye-text" placeholder="收件人 Email">
+                    </div>
+                    <p class="text-[11px] text-eye-muted leading-relaxed">司機有親手輸入／修改里程才寄；里程 1 公里內不寄。內容含 GPS 里程、手動里程、差異與回報文字。快捷公里按鈕不算手動輸入。</p>
+                </div>
+
+                <!-- 三種模式分頁 -->
+                <div class="grid grid-cols-3 gap-1.5">
+                    <button id="rate-tab-reserved" onclick="switchRateTab('reserved')" class="py-2 rounded-xl text-xs font-bold bg-eye-amberBg border border-eye-amber text-eye-amber">預約</button>
+                    <button id="rate-tab-ondemand" onclick="switchRateTab('ondemand')" class="py-2 rounded-xl text-xs font-bold bg-eye-elevated border border-eye-border text-eye-muted">隨時</button>
+                    <button id="rate-tab-store" onclick="switchRateTab('store')" class="py-2 rounded-xl text-xs font-bold bg-eye-elevated border border-eye-border text-eye-muted">店家</button>
+                </div>
+
+                <!-- 預約 / 隨時表單 -->
+                <div id="rate-form-standard" class="space-y-2.5">
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-eye-muted mb-1">基本里程起跳（元）</label>
+                            <input type="number" id="cfg-min-fee" class="w-full bg-eye-bg border border-eye-border rounded-xl px-3 py-2 font-num-serif text-eye-text">
+                        </div>
+                        <div>
+                            <label class="block text-eye-muted mb-1">基本里程（公里內）</label>
+                            <input type="number" id="cfg-min-km" step="0.5" class="w-full bg-eye-bg border border-eye-border rounded-xl px-3 py-2 font-num-serif text-eye-text">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-eye-muted mb-1">基本費（元）</label>
+                            <input type="number" id="cfg-base-fee" class="w-full bg-eye-bg border border-eye-border rounded-xl px-3 py-2 font-num-serif text-eye-text">
+                        </div>
+                        <div>
+                            <label class="block text-eye-muted mb-1">每公里（元）</label>
+                            <input type="number" id="cfg-per-km" class="w-full bg-eye-bg border border-eye-border rounded-xl px-3 py-2 font-num-serif text-eye-text">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-eye-muted mb-1">等待緩衝（分鐘）</label>
+                            <input type="number" id="cfg-buffer-min" class="w-full bg-eye-bg border border-eye-border rounded-xl px-3 py-2 font-num-serif text-eye-text">
+                        </div>
+                        <div>
+                            <label class="block text-eye-muted mb-1">超時/停等每分（元）</label>
+                            <input type="number" id="cfg-wait-per-min" class="w-full bg-eye-bg border border-eye-border rounded-xl px-3 py-2 font-num-serif text-eye-text">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 店家模式專屬表單 -->
+                <div id="rate-form-store" class="hidden space-y-2.5">
+                    <div class="grid grid-cols-3 gap-2">
+                        <div>
+                            <label class="block text-eye-muted mb-1">起跳/跳表</label>
+                            <input type="text" id="cfg-store-base-label" class="w-full bg-eye-bg border border-eye-border rounded-xl px-2.5 py-2 font-num-serif text-eye-text">
+                        </div>
+                        <div>
+                            <label class="block text-eye-muted mb-1">3km內金額</label>
+                            <input type="number" id="cfg-store-3km-fare" class="w-full bg-eye-bg border border-eye-border rounded-xl px-2.5 py-2 font-num-serif text-eye-text">
+                        </div>
+                        <div>
+                            <label class="block text-eye-muted mb-1">3km內回金</label>
+                            <input type="number" id="cfg-store-3km-rebate" class="w-full bg-eye-bg border border-eye-border rounded-xl px-2.5 py-2 font-num-serif text-eye-text">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <div>
+                            <label class="block text-eye-muted mb-1">破28km起跳</label>
+                            <input type="number" id="cfg-store-28-start" class="w-full bg-eye-bg border border-eye-border rounded-xl px-2.5 py-2 font-num-serif text-eye-text">
+                        </div>
+                        <div>
+                            <label class="block text-eye-muted mb-1">破28km跳表</label>
+                            <input type="number" id="cfg-store-28-step" class="w-full bg-eye-bg border border-eye-border rounded-xl px-2.5 py-2 font-num-serif text-eye-text">
+                        </div>
+                        <div>
+                            <label class="block text-eye-muted mb-1">破28km回金</label>
+                            <input type="number" id="cfg-store-28-rebate" class="w-full bg-eye-bg border border-eye-border rounded-xl px-2.5 py-2 font-num-serif text-eye-text">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <div>
+                            <label class="block text-eye-muted mb-1">破48km起跳</label>
+                            <input type="number" id="cfg-store-48-start" class="w-full bg-eye-bg border border-eye-border rounded-xl px-2.5 py-2 font-num-serif text-eye-text">
+                        </div>
+                        <div>
+                            <label class="block text-eye-muted mb-1">破48km跳表</label>
+                            <input type="number" id="cfg-store-48-step" class="w-full bg-eye-bg border border-eye-border rounded-xl px-2.5 py-2 font-num-serif text-eye-text">
+                        </div>
+                        <div>
+                            <label class="block text-eye-muted mb-1">破48km回金</label>
+                            <input type="number" id="cfg-store-48-rebate" class="w-full bg-eye-bg border border-eye-border rounded-xl px-2.5 py-2 font-num-serif text-eye-text">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-eye-muted mb-1">等待緩衝（分鐘）</label>
+                            <input type="number" id="cfg-store-buffer-min" class="w-full bg-eye-bg border border-eye-border rounded-xl px-3 py-2 font-num-serif text-eye-text">
+                        </div>
+                        <div>
+                            <label class="block text-eye-muted mb-1">超時/停等每分（元）</label>
+                            <input type="number" id="cfg-store-wait-per-min" class="w-full bg-eye-bg border border-eye-border rounded-xl px-3 py-2 font-num-serif text-eye-text">
+                        </div>
+                    </div>
+                    <p class="text-[11px] text-eye-muted">※ 店家模式等待緩衝 <span class="font-num-serif">5</span> 分鐘，暫停／下車無緩衝。</p>
+
+                    <div class="pt-2 border-t border-eye-border flex gap-2">
+                        <button onclick="resetDefaultRates()" class="px-3 py-2.5 rounded-xl bg-eye-elevated text-xs text-eye-muted hover:text-eye-text">恢復預設</button>
+                        <button onclick="saveRatesFromModal()" class="flex-1 py-2.5 rounded-xl bg-eye-sageBg border border-eye-sage text-xs font-bold text-eye-text">儲存並套用</button>
+                    </div>
+                </div>
+
+                <!-- 預約 / 隨時儲存列 -->
+                <div id="rate-standard-actions" class="pt-2 border-t border-eye-border flex gap-2">
+                    <button onclick="resetDefaultRates()" class="px-3 py-2.5 rounded-xl bg-eye-elevated text-xs text-eye-muted hover:text-eye-text">恢復預設</button>
+                    <button onclick="saveRatesFromModal()" class="flex-1 py-2.5 rounded-xl bg-eye-sageBg border border-eye-sage text-xs font-bold text-eye-text">儲存並套用</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 浮層：重設確認 ==================== -->
+    <div id="confirm-reset-modal" class="fixed inset-0 z-50 hidden bg-black/80 flex items-center justify-center p-4">
+        <div class="bg-eye-card border border-eye-border w-full max-w-xs rounded-2xl p-4 space-y-3">
+            <h3 class="font-bold text-sm text-eye-text">確定要歸零重設本趟嗎？</h3>
+            <p class="text-xs text-eye-muted">目前的等客、中途停等與 GPS 軌跡將會清除。</p>
+            <div class="flex gap-2 pt-1">
+                <button onclick="closeConfirmReset()" class="flex-1 py-2 rounded-xl bg-eye-elevated text-xs text-eye-text">取消</button>
+                <button onclick="executeResetTrip(true)" class="flex-1 py-2 rounded-xl bg-eye-roseBg border border-eye-rose text-xs font-bold text-eye-text">確定重設</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 輕量 Toast 提示 -->
+    <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 -translate-y-2 transition-all duration-200">
+        <div class="bg-eye-elevated border border-eye-border text-eye-text px-3.5 py-1.5 rounded-full shadow-lg text-xs font-medium">
+            <span id="toast-msg">提示</span>
+        </div>
+    </div>
+
+    <!-- ==================== JavaScript 邏輯 ==================== -->
+    <script>
+        const YOUTUBE_CHANNEL_URL = 'https://www.youtube.com/@Tokyo-FlowBeats';
+
+        // GPS 校準參數：精度上限放寬 +10%，有效里程補償 +1.5%
+        const BASE_MAX_ACCURACY_M = 60;
+        const GPS_ACCURACY_RELAX_FACTOR = 1.1;   // +10% (66m)
+        const GPS_MILEAGE_COMPENSATION = 1.015;  // +1.5%
+
+        function getDefaultRatesConfig() {
+            return {
+                reserved: {
+                    minKm: 2,
+                    minKmFee: 100,
+                    baseFee: 60,
+                    perKmFee: 20,
+                    bufferMins: 5,
+                    waitPerMinFee: 5
+                },
+                ondemand: {
+                    minKm: 2,
+                    minKmFee: 100,
+                    baseFee: 60,
+                    perKmFee: 20,
+                    bufferMins: 10,
+                    waitPerMinFee: 5
+                },
+                store: {
+                    baseLabel: '90/20',
+                    threeKmFare: 140,
+                    threeKmRebate: 40,
+                    over28Start: 140,
+                    over28Step: 20,
+                    over28Rebate: 90,
+                    over48Start: 190,
+                    over48Step: 20,
+                    over48Rebate: 140,
+                    bufferMins: 5,
+                    waitPerMinFee: 5
+                }
+            };
+        }
+
+        let ratesConfig = getDefaultRatesConfig();
+        let activeRateTab = 'reserved';
+
+        // 狀態機：'waiting' | 'riding' | 'checkout_step1' | 'checkout_step2'
+        let state = {
+            stage: 'waiting',
+            dispatcherName: '',
+            bookingType: 'reserved',     // 'reserved' | 'ondemand' | 'store'
+            isHighway: false,
+            highwayFee: 0,
+            preWaitSeconds: 0,
+            earlyBufferSeconds: 0,   // 提早抵達增加的額外緩衝秒數
+            preWaitRunning: false,
+            rideSeconds: 0,
+            rideRunning: false,
+            midStopSeconds: 0,
+            midStopRunning: false,
+            lastTickTimestamp: null,
+            // GPS 與行程時間軌跡（gpsDistanceKm 為已套用 +1.5% 補償之顯示里程）
+            gpsEnabled: false,
+            gpsTracking: false,
+            gpsDistanceKm: 0,
+            lastGpsPoint: null,
+            boardTimeStr: '--:--',
+            alightTimeStr: '--:--'
+        };
+
+        let currentCheckoutTotal = 100;
+        let webWatchId = null;
+
+        // 結帳寄信收集資料（測試版）：司機手動輸入里程才觸發，1 公里內忽略
+        const EMAIL_TEST_KEY = 'driver_savior_email_test_v1';
+        let emailTestConfig = { enabled: true, to: 'srdgntust@gmail.com' };
+        let distanceTypedByDriver = false;
+        let gpsAutofillKm = null;
+        let pendingDataEmail = null;
+
+        function loadEmailTestConfig() {
+            try {
+                const raw = localStorage.getItem(EMAIL_TEST_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    emailTestConfig = {
+                        enabled: parsed.enabled !== false,
+                        to: (parsed.to || '').trim()
+                    };
+                }
+            } catch (e) {}
+            const enEl = document.getElementById('cfg-email-enabled');
+            const toEl = document.getElementById('cfg-email-to');
+            if (enEl) enEl.checked = emailTestConfig.enabled;
+            if (toEl) toEl.value = emailTestConfig.to;
+        }
+
+        function saveEmailTestConfigFromUI() {
+            const enEl = document.getElementById('cfg-email-enabled');
+            const toEl = document.getElementById('cfg-email-to');
+            emailTestConfig = {
+                enabled: enEl ? enEl.checked : true,
+                to: toEl ? toEl.value.trim() : emailTestConfig.to
+            };
+            try { localStorage.setItem(EMAIL_TEST_KEY, JSON.stringify(emailTestConfig)); } catch (e) {}
+        }
+
+        const STATE_KEY = 'driver_savior_state_web_v1';
+        const HISTORY_KEY = 'driver_savior_history_v1';
+        const RATES_KEY = 'driver_savior_rates_v1';
+
+        window.onload = function () {
+            lucide.createIcons();
+            loadEmailTestConfig();
+            const distTrackEl = document.getElementById('input-distance');
+            if (distTrackEl) distTrackEl.addEventListener('input', () => { distanceTypedByDriver = true; });
+            loadRatesConfig();
+            loadState();
+            const dispEl = document.getElementById('input-dispatcher');
+            if (dispEl) dispEl.value = state.dispatcherName || '';
+            renderDispatcherFeedback(false);
+            if (state.gpsEnabled && state.gpsTracking) {
+                startWebGpsWatch();
+            }
+            setInterval(tickTimers, 500);
+            renderTopBoxes();
+            renderStage();
+            updateHeaderStats();
+        };
+
+        function formatHM(dateObj) {
+            const d = dateObj instanceof Date ? dateObj : new Date();
+            return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        }
+
+        function haversineKm(lat1, lon1, lat2, lon2) {
+            const R = 6371;
+            const toRad = deg => (deg * Math.PI) / 180;
+            const dLat = toRad(lat2 - lat1);
+            const dLon = toRad(lon2 - lon1);
+            const a =
+                Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+                Math.sin(dLon / 2) * Math.sin(dLon / 2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+            return R * c;
+        }
+
+        function processIncomingPosition(pos) {
+            if (!state.gpsEnabled || !state.gpsTracking || !pos || !pos.coords) return;
+            const { latitude, longitude, accuracy } = pos.coords;
+            if (typeof latitude !== 'number' || typeof longitude !== 'number') return;
+
+            // 精度門檻放寬 +10%
+            const maxAllowedAccuracy = BASE_MAX_ACCURACY_M * GPS_ACCURACY_RELAX_FACTOR;
+            if (typeof accuracy === 'number' && accuracy > maxAllowedAccuracy) {
+                return;
+            }
+
+            const now = Date.now();
+            const prev = state.lastGpsPoint;
+
+            if (!prev) {
+                state.lastGpsPoint = { lat: latitude, lng: longitude, ts: now };
+                saveState();
+                return;
+            }
+
+            const rawDistKm = haversineKm(prev.lat, prev.lng, latitude, longitude);
+            const distMeters = rawDistKm * 1000;
+
+            const elapsedSec = Math.max(0.1, (now - prev.ts) / 1000);
+            if (distMeters < 8) return;
+            if (rawDistKm > 1.5 && elapsedSec < 2) return;
+
+            // 有效位移套用 +1.5% 里程補償；全程保留原始精度，只在顯示時才四捨五入
+            const compensatedKm = rawDistKm * GPS_MILEAGE_COMPENSATION;
+            state.gpsDistanceKm = state.gpsDistanceKm + compensatedKm;
+            state.lastGpsPoint = { lat: latitude, lng: longitude, ts: now };
+            saveState();
+            renderTopBoxes();
+            renderStage();
+            updateTripSummaryBox();
+        }
+
+        function startWebGpsWatch() {
+            stopWebGpsWatch();
+            if (!state.gpsEnabled) return;
+            if (!navigator.geolocation || typeof navigator.geolocation.watchPosition !== 'function') {
+                return;
+            }
+
+            navigator.geolocation.getCurrentPosition(
+                pos => {
+                    if (pos && pos.coords && !state.lastGpsPoint) {
+                        state.lastGpsPoint = {
+                            lat: pos.coords.latitude,
+                            lng: pos.coords.longitude,
+                            ts: Date.now()
+                        };
+                        saveState();
+                    }
+                },
+                () => {},
+                { enableHighAccuracy: true, timeout: 10000, maximumAge: 2000 }
+            );
+
+            webWatchId = navigator.geolocation.watchPosition(
+                pos => processIncomingPosition(pos),
+                () => {},
+                { enableHighAccuracy: true, timeout: 15000, maximumAge: 2000 }
+            );
+        }
+
+        function stopWebGpsWatch() {
+            if (webWatchId !== null && navigator.geolocation && typeof navigator.geolocation.clearWatch === 'function') {
+                navigator.geolocation.clearWatch(webWatchId);
+                webWatchId = null;
+            }
+        }
+
+        function renderTopBoxes() {
+            const hasData = state.stage !== 'waiting' || state.preWaitSeconds > 0 || state.earlyBufferSeconds > 0 || state.midStopSeconds > 0;
+            const brandBox = document.getElementById('box-brand-reset');
+            const bottomBrand = document.getElementById('brand-bottom-text');
+            if (hasData) {
+                brandBox.className = 'bg-eye-roseBg/70 hover:bg-eye-roseBg border border-eye-rose/70 rounded-xl px-2 py-1 flex flex-col justify-center items-start text-left transition active:scale-[0.98] shrink-0';
+                bottomBrand.className = 'brand-row-bottom font-black text-eye-rose';
+                brandBox.title = '點按重設本趟';
+            } else {
+                brandBox.className = 'bg-eye-card hover:bg-eye-elevated border border-eye-border rounded-xl px-2 py-1 flex flex-col justify-center items-start text-left transition active:scale-[0.98] shrink-0';
+                bottomBrand.className = 'brand-row-bottom font-black text-eye-amber';
+                brandBox.title = '腦殘司機救星';
+            }
+
+            const gpsBox = document.getElementById('btn-toggle-gps-box');
+            const toggleLine = document.getElementById('gps-toggle-line');
+            const statusLine = document.getElementById('gps-status-line');
+
+            if (state.gpsEnabled) {
+                gpsBox.className = 'rounded-xl px-1.5 py-1 border flex flex-col justify-center items-center text-center transition active:scale-[0.98] min-w-0 bg-eye-sageBg border-eye-sage text-eye-text';
+                toggleLine.textContent = '關閉GPS';
+                statusLine.textContent = 'GPS運作中';
+                statusLine.className = 'text-[11px] font-bold leading-tight mt-0.5 text-eye-sage truncate w-full';
+            } else {
+                gpsBox.className = 'rounded-xl px-1.5 py-1 border flex flex-col justify-center items-center text-center transition active:scale-[0.98] min-w-0 bg-eye-elevated border-eye-border text-eye-text';
+                toggleLine.textContent = '開啟GPS';
+                statusLine.textContent = 'GPS關閉中';
+                statusLine.className = 'text-[11px] font-bold leading-tight mt-0.5 text-eye-muted truncate w-full';
+            }
+
+            const kmVal = Number(state.gpsDistanceKm || 0);
+            document.getElementById('header-gps-km').textContent = kmVal.toFixed(1);
+        }
+
+        function handleBrandBoxClick() {
+            const hasData = state.stage !== 'waiting' || state.preWaitSeconds > 0 || state.earlyBufferSeconds > 0 || state.midStopSeconds > 0;
+            if (!hasData) {
+                showToast('目前無進行中行程資料');
+                return;
+            }
+            openConfirmReset();
+        }
+
+        function toggleGpsMode() {
+            state.gpsEnabled = !state.gpsEnabled;
+            if (state.gpsEnabled) {
+                if (state.stage === 'riding') {
+                    state.gpsTracking = true;
+                    state.lastGpsPoint = null;
+                    startWebGpsWatch();
+                }
+            } else {
+                state.gpsTracking = false;
+                state.lastGpsPoint = null;
+                stopWebGpsWatch();
+            }
+            saveState();
+            renderTopBoxes();
+            renderStage();
+        }
+
+        function openTokyoFlowBeats() {
+            window.open(YOUTUBE_CHANNEL_URL, '_blank', 'noopener,noreferrer');
+        }
+
+        function loadRatesConfig() {
+            try {
+                const raw = localStorage.getItem(RATES_KEY);
+                if (!raw) return;
+                const parsed = JSON.parse(raw);
+                const def = getDefaultRatesConfig();
+                ratesConfig = {
+                    reserved: { ...def.reserved, ...(parsed.reserved || {}) },
+                    ondemand: { ...def.ondemand, ...(parsed.ondemand || {}) },
+                    store: { ...def.store, ...(parsed.store || {}) }
+                };
+            } catch (e) {}
+        }
+
+        function saveRatesConfig() {
+            try {
+                localStorage.setItem(RATES_KEY, JSON.stringify(ratesConfig));
+            } catch (e) {}
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STATE_KEY, JSON.stringify(state));
+            } catch (e) {}
+        }
+
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STATE_KEY);
+                if (!raw) return;
+                const saved = JSON.parse(raw);
+                state = { ...state, ...saved };
+                state.earlyBufferSeconds = Math.max(0, Number(state.earlyBufferSeconds) || 0);
+
+                if (state.lastTickTimestamp) {
+                    const deltaSec = Math.max(0, Math.floor((Date.now() - state.lastTickTimestamp) / 1000));
+                    if (state.preWaitRunning) state.preWaitSeconds += deltaSec;
+                    if (state.rideRunning) state.rideSeconds += deltaSec;
+                    if (state.midStopRunning) state.midStopSeconds += deltaSec;
+                    state.lastTickTimestamp = Date.now();
+                }
+            } catch (e) {}
+        }
+
+        function tickTimers() {
+            const anyRunning = state.preWaitRunning || state.rideRunning || state.midStopRunning;
+            if (!anyRunning) {
+                state.lastTickTimestamp = null;
+                return;
+            }
+            const now = Date.now();
+            if (!state.lastTickTimestamp) {
+                state.lastTickTimestamp = now;
+                return;
+            }
+            const diffSec = (now - state.lastTickTimestamp) / 1000;
+            if (diffSec >= 1) {
+                const whole = Math.floor(diffSec);
+                state.lastTickTimestamp += whole * 1000;
+                if (state.preWaitRunning) state.preWaitSeconds += whole;
+                if (state.rideRunning) state.rideSeconds += whole;
+                if (state.midStopRunning) state.midStopSeconds += whole;
+                saveState();
+                renderStage();
+            }
+        }
+
+        function renderDispatcherFeedback(notifyToast) {
+            const cardEl = document.getElementById('dispatcher-card');
+            const badgeEl = document.getElementById('dispatcher-saved-badge');
+            const inputEl = document.getElementById('input-dispatcher');
+            const name = state.dispatcherName || '';
+
+            if (name) {
+                cardEl.className = 'bg-eye-card border border-eye-sage/70 rounded-2xl px-3 py-1.5 flex items-center justify-between gap-2 transition-colors';
+                inputEl.className = 'flex-1 min-w-0 bg-eye-bg border border-eye-sage/80 focus:border-eye-sage rounded-xl px-3 py-1 text-sm font-bold text-eye-text focus:outline-none transition-colors';
+                badgeEl.classList.remove('hidden');
+                if (notifyToast) {
+                    showToast(`已記錄派單：${name}`);
+                }
+            } else {
+                cardEl.className = 'bg-eye-card border border-eye-border rounded-2xl px-3 py-1.5 flex items-center justify-between gap-2 transition-colors';
+                inputEl.className = 'flex-1 min-w-0 bg-eye-bg border border-eye-border focus:border-eye-sage rounded-xl px-3 py-1 text-sm font-bold text-eye-text focus:outline-none transition-colors';
+                badgeEl.classList.add('hidden');
+            }
+        }
+
+        function updateDispatcherName() {
+            state.dispatcherName = (document.getElementById('input-dispatcher').value || '').trim();
+            saveState();
+            renderDispatcherFeedback(false);
+        }
+
+        function confirmDispatcherSaved() {
+            state.dispatcherName = (document.getElementById('input-dispatcher').value || '').trim();
+            saveState();
+            renderDispatcherFeedback(Boolean(state.dispatcherName));
+        }
+
+        function handleDispatcherKeydown(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                e.target.blur();
+            }
+        }
+
+        function clearDispatcherName() {
+            document.getElementById('input-dispatcher').value = '';
+            state.dispatcherName = '';
+            saveState();
+            renderDispatcherFeedback(false);
+            showToast('已清除派單');
+        }
+
+        function setBookingType(type) {
+            state.bookingType = type;
+            saveState();
+            renderStage();
+            const labelMap = {
+                reserved: `預約模式（緩衝 ${ratesConfig.reserved.bufferMins} 分鐘）`,
+                ondemand: `隨時模式（緩衝 ${ratesConfig.ondemand.bufferMins} 分鐘）`,
+                store: `店家模式（3km內 $${ratesConfig.store.threeKmFare}，緩衝 ${ratesConfig.store.bufferMins} 分鐘）`
+            };
+            showToast(labelMap[type] || '已切換模式');
+        }
+
+        function togglePreWaitTimer() {
+            state.preWaitRunning = !state.preWaitRunning;
+            state.lastTickTimestamp = state.preWaitRunning ? Date.now() : null;
+            saveState();
+            renderStage();
+        }
+
+        // -1分：優先扣減已等待秒數；若已等待為 0（或已扣完），則增加提早抵達緩衝秒數
+        function adjustPreWaitSeconds(delta) {
+            if (delta < 0) {
+                const dec = Math.abs(delta);
+                if (state.preWaitSeconds > 0) {
+                    const actualDec = Math.min(state.preWaitSeconds, dec);
+                    state.preWaitSeconds -= actualDec;
+                    const remainDec = dec - actualDec;
+                    if (remainDec > 0) {
+                        state.earlyBufferSeconds += remainDec;
+                    }
+                } else {
+                    state.earlyBufferSeconds += dec;
+                }
+            } else if (delta > 0) {
+                if (state.earlyBufferSeconds > 0) {
+                    const reduceEarly = Math.min(state.earlyBufferSeconds, delta);
+                    state.earlyBufferSeconds -= reduceEarly;
+                    const remainAdd = delta - reduceEarly;
+                    if (remainAdd > 0) {
+                        state.preWaitSeconds += remainAdd;
+                    }
+                } else {
+                    state.preWaitSeconds += delta;
+                }
+            }
+
+            saveState();
+            renderStage();
+            if (delta < 0 && state.earlyBufferSeconds > 0) {
+                const earlyMins = Math.round(state.earlyBufferSeconds / 60);
+                showToast(`提早緩衝 +${earlyMins} 分（累計緩衝 ${Math.round(getTotalBufferSeconds() / 60)} 分）`);
+            }
+        }
+
+        function getTotalBufferSeconds() {
+            const cfg = getActiveModeConfig();
+            const baseBufSec = Math.max(0, (cfg.bufferMins || 0) * 60);
+            const earlyBufSec = Math.max(0, state.earlyBufferSeconds || 0);
+            return baseBufSec + earlyBufSec;
+        }
+
+        // 點擊「客人上車」後跳出「是否走高速」提醒視窗
+        function handlePassengerBoard() {
+            document.getElementById('highway-modal').classList.remove('hidden');
+        }
+
+        function confirmHighwayChoice(isHighway) {
+            state.isHighway = Boolean(isHighway);
+            state.highwayFee = 0;
+            state.preWaitRunning = false;
+            state.rideRunning = true;
+            state.midStopRunning = false;
+            state.stage = 'riding';
+            state.lastTickTimestamp = Date.now();
+            state.boardTimeStr = formatHM(new Date());
+            state.alightTimeStr = '--:--';
+            state.gpsDistanceKm = 0;
+            state.lastGpsPoint = null;
+
+            if (state.gpsEnabled) {
+                state.gpsTracking = true;
+                startWebGpsWatch();
+            } else {
+                state.gpsTracking = false;
+            }
+
+            saveState();
+            document.getElementById('highway-modal').classList.add('hidden');
+            renderTopBoxes();
+            renderStage();
+            showToast(state.isHighway ? '已標記走高速' : '已開始行程');
+        }
+
+        function toggleMidStop() {
+            state.midStopRunning = !state.midStopRunning;
+            state.lastTickTimestamp = Date.now();
+            saveState();
+            renderStage();
+            showToast(state.midStopRunning ? '開始計算中途停等' : '已恢復正常行駛');
+        }
+
+        function adjustMidStopSeconds(delta) {
+            state.midStopSeconds = Math.max(0, state.midStopSeconds + delta);
+            saveState();
+            renderStage();
+        }
+
+        function updateTripSummaryBox() {
+            document.getElementById('summary-board-time').textContent = state.boardTimeStr || '--:--';
+            document.getElementById('summary-alight-time').textContent = state.alightTimeStr || '--:--';
+            const distInputVal = parseFloat(document.getElementById('input-distance').value);
+            const displayKm = !isNaN(distInputVal) && distInputVal > 0
+                ? distInputVal
+                : (state.gpsEnabled ? state.gpsDistanceKm : 0);
+            document.getElementById('summary-trip-km').textContent = `${Number(displayKm || 0).toFixed(2)} km`;
+        }
+
+        function startCheckoutStep1() {
+            state.preWaitRunning = false;
+            state.rideRunning = false;
+            state.midStopRunning = false;
+            state.lastTickTimestamp = null;
+            state.alightTimeStr = formatHM(new Date());
+
+            if (state.gpsEnabled && state.gpsTracking) {
+                state.gpsTracking = false;
+                stopWebGpsWatch();
+            }
+
+            state.stage = 'checkout_step1';
+            saveState();
+            renderTopBoxes();
+            renderStage();
+
+            const distInput = document.getElementById('input-distance');
+            distanceTypedByDriver = false;
+            gpsAutofillKm = null;
+            if (state.gpsEnabled && state.gpsDistanceKm > 0) {
+                // 保留到公尺精度，避免 2.04km 被取成 2.0km 少算一級車資
+                distInput.value = parseFloat(state.gpsDistanceKm.toFixed(3));
+                gpsAutofillKm = parseFloat(state.gpsDistanceKm.toFixed(3));
+            }
+            previewStep1Distance();
+            updateTripSummaryBox();
+
+            setTimeout(() => {
+                if (distInput) distInput.focus();
+            }, 100);
+        }
+
+        function backToRiding() {
+            state.rideRunning = true;
+            state.alightTimeStr = '--:--';
+            if (state.gpsEnabled) {
+                state.gpsTracking = true;
+                state.lastGpsPoint = null;
+                startWebGpsWatch();
+            }
+            state.stage = 'riding';
+            state.lastTickTimestamp = Date.now();
+            saveState();
+            renderTopBoxes();
+            renderStage();
+        }
+
+        function setQuickDistance(km) {
+            distanceTypedByDriver = false;
+            document.getElementById('input-distance').value = km;
+            previewStep1Distance();
+            updateTripSummaryBox();
+        }
+
+        function getActiveModeConfig() {
+            if (state.bookingType === 'store') return ratesConfig.store;
+            if (state.bookingType === 'ondemand') return ratesConfig.ondemand;
+            return ratesConfig.reserved;
+        }
+
+        function calculateDistanceFare(rawKm) {
+            const km = Math.max(0, parseFloat(rawKm) || 0);
+
+            if (state.bookingType === 'store') {
+                const cfg = ratesConfig.store;
+                const ceilKm = km > 0 ? Math.ceil(km) : 0;
+
+                if (km <= 3) {
+                    return {
+                        rawKm: km,
+                        billedKm: km > 0 ? Math.max(1, ceilKm) : 3,
+                        fare: cfg.threeKmFare,
+                        rebate: cfg.threeKmRebate,
+                        detail: '店家 <span class="font-num-serif">3</span> 公里內固定價',
+                        isMinTier: true
+                    };
+                }
+
+                if (km > 48) {
+                    // 破48km整段換起跳價：190 + 進位公里 × 20（全部里程都算）
+                    return {
+                        rawKm: km,
+                        billedKm: ceilKm,
+                        fare: cfg.over48Start + ceilKm * cfg.over48Step,
+                        rebate: cfg.over48Rebate,
+                        detail: `店家破<span class="font-num-serif">48km</span>（<span class="font-num-serif">${cfg.over48Start} + 進位${ceilKm}km × ${cfg.over48Step}</span>）`,
+                        isMinTier: false
+                    };
+                }
+
+                if (km > 28) {
+                    // 破28km整段換起跳價：140 + 進位公里 × 20（全部里程都算）
+                    return {
+                        rawKm: km,
+                        billedKm: ceilKm,
+                        fare: cfg.over28Start + ceilKm * cfg.over28Step,
+                        rebate: cfg.over28Rebate,
+                        detail: `店家破<span class="font-num-serif">28km</span>（<span class="font-num-serif">${cfg.over28Start} + 進位${ceilKm}km × ${cfg.over28Step}</span>）`,
+                        isMinTier: false
+                    };
+                }
+
+                const extraKm = Math.max(0, ceilKm - 3);
+                return {
+                    rawKm: km,
+                    billedKm: ceilKm,
+                    fare: cfg.threeKmFare + extraKm * 20,
+                    rebate: cfg.threeKmRebate,
+                    detail: `店家超<span class="font-num-serif">3km</span>（<span class="font-num-serif">${cfg.threeKmFare} + 進位${extraKm}km × 20</span>）`,
+                    isMinTier: false
+                };
+            }
+
+            const cfg = getActiveModeConfig();
+            if (km <= cfg.minKm) {
+                return {
+                    rawKm: km,
+                    billedKm: km > 0 ? Math.max(cfg.minKm, Math.ceil(km)) : cfg.minKm,
+                    fare: cfg.minKmFee,
+                    rebate: 0,
+                    detail: `里程費（<span class="font-num-serif">${cfg.minKm}</span>公里內固定價）`,
+                    isMinTier: true
+                };
+            }
+            const ceilKm = Math.ceil(km);
+            return {
+                rawKm: km,
+                billedKm: ceilKm,
+                fare: cfg.baseFee + ceilKm * cfg.perKmFee,
+                rebate: 0,
+                detail: `里程費（基本<span class="font-num-serif">${cfg.baseFee}</span> + 進位 <span class="font-num-serif">${ceilKm}km × ${cfg.perKmFee}</span>）`,
+                isMinTier: false
+            };
+        }
+
+        function previewStep1Distance() {
+            const rawVal = document.getElementById('input-distance').value;
+            const res = calculateDistanceFare(rawVal);
+            const previewEl = document.getElementById('step1-ceil-preview');
+            const descEl = document.getElementById('step1-rule-desc');
+
+            if (state.bookingType === 'store') {
+                const cfg = ratesConfig.store;
+                descEl.innerHTML = `<span class="font-num-serif">3km</span>內 <span class="font-num-serif">$${cfg.threeKmFare}</span>（回金<span class="font-num-serif">$${cfg.threeKmRebate}</span>）；破<span class="font-num-serif">28km $${cfg.over28Start}/${cfg.over28Step}</span>（回金<span class="font-num-serif">$${cfg.over28Rebate}</span>）；破<span class="font-num-serif">48km $${cfg.over48Start}/${cfg.over48Step}</span>（回金<span class="font-num-serif">$${cfg.over48Rebate}</span>）`;
+            } else {
+                const cfg = getActiveModeConfig();
+                descEl.innerHTML = `<span class="font-num-serif">${cfg.minKm}</span>公里內 <span class="font-num-serif">$${cfg.minKmFee}</span>；超過採無條件進位（基本 <span class="font-num-serif">$${cfg.baseFee} + $${cfg.perKmFee}/km</span>）`;
+            }
+
+            const rebateTag = res.rebate > 0 ? ` · 回金 $${res.rebate}` : '';
+            if (rawVal === '' || res.rawKm <= 0) {
+                previewEl.innerHTML = `
+                    <span class="text-eye-muted">${res.detail}</span>
+                    <span class="font-num-serif font-bold text-eye-sage text-sm">里程費 $${res.fare}${rebateTag}</span>
+                `;
+            } else if (res.isMinTier) {
+                previewEl.innerHTML = `
+                    <span class="text-eye-text">實際 <span class="font-num-serif font-bold">${res.rawKm}</span> km（${res.detail}）</span>
+                    <span class="font-num-serif font-bold text-eye-sage text-sm">里程費 $${res.fare}${rebateTag}</span>
+                `;
+            } else {
+                previewEl.innerHTML = `
+                    <span class="text-eye-amber font-medium">實際 <span class="font-num-serif font-bold">${res.rawKm}</span> km → 進位 <strong class="font-num-serif">${res.billedKm} km</strong></span>
+                    <span class="font-num-serif font-bold text-eye-sage text-sm">里程費 $${res.fare}${rebateTag}</span>
+                `;
+            }
+            updateTripSummaryBox();
+        }
+
+        function goToCheckoutStep2() {
+            state.stage = 'checkout_step2';
+            saveState();
+            renderStage();
+            recalcStep2Total();
+        }
+
+        function backToCheckoutStep1() {
+            state.stage = 'checkout_step1';
+            saveState();
+            renderStage();
+        }
+
+        function getTimeFees() {
+            const cfg = getActiveModeConfig();
+            const baseBufferSec = Math.max(0, (cfg.bufferMins || 0) * 60);
+            const earlyBufferSec = Math.max(0, state.earlyBufferSeconds || 0);
+            const totalBufferSec = baseBufferSec + earlyBufferSec;
+            const perMinFee = cfg.waitPerMinFee || 5;
+
+            // 未滿 1 分鐘不列入費用計算（滿 60 秒才計 1 分鐘）
+            const overtimeSec = Math.max(0, state.preWaitSeconds - totalBufferSec);
+            const overtimeMins = Math.floor(overtimeSec / 60);
+            const midStopMins = Math.floor(Math.max(0, state.midStopSeconds) / 60);
+
+            // 等待費用不足 10 元不列入計算（避免 5 元不好找錢）
+            const rawWaitFee = (overtimeMins + midStopMins) * perMinFee;
+            const totalTimeFee = rawWaitFee < 10 ? 0 : rawWaitFee;
+            const preWaitFee = totalTimeFee === 0 ? 0 : overtimeMins * perMinFee;
+            const midStopFee = totalTimeFee === 0 ? 0 : midStopMins * perMinFee;
+
+            return {
+                bufferMins: cfg.bufferMins || 0,
+                earlyBufferMins: Math.round(earlyBufferSec / 60),
+                totalBufferSec,
+                perMinFee,
+                overtimeMins,
+                preWaitFee,
+                midStopMins,
+                midStopFee,
+                totalTimeFee
+            };
+        }
+
+        function getLiveRidingFare() {
+            const liveKm = state.gpsEnabled ? (state.gpsDistanceKm || 0) : 0;
+            const distRes = calculateDistanceFare(liveKm);
+            const timeFees = getTimeFees();
+            const total = distRes.fare + timeFees.totalTimeFee + (state.highwayFee || 0);
+            return {
+                total,
+                distFare: distRes.fare,
+                timeFare: timeFees.totalTimeFee,
+                overtimeMins: timeFees.overtimeMins,
+                midStopMins: timeFees.midStopMins
+            };
+        }
+
+        function recalcStep2Total() {
+            const rawDist = document.getElementById('input-distance').value;
+            const distRes = calculateDistanceFare(rawDist);
+            const timeFees = getTimeFees();
+            const extraFee = Math.max(0, parseInt(document.getElementById('input-extra-fee').value) || 0);
+
+            document.getElementById('chk-dist-detail').innerHTML = distRes.detail;
+            document.getElementById('chk-dist-fee').textContent = `$${distRes.fare}`;
+
+            const modeLabelMap = { reserved: '預約', ondemand: '隨時', store: '店家' };
+            const modeLabel = modeLabelMap[state.bookingType] || '預約';
+            const earlyLabel = timeFees.earlyBufferMins > 0 ? `+提早${timeFees.earlyBufferMins}分` : '';
+            document.getElementById('chk-wait-detail').innerHTML = `等客超時（${modeLabel}緩衝<span class="font-num-serif">${timeFees.bufferMins}</span>分${earlyLabel}，超時 <span class="font-num-serif">${timeFees.overtimeMins}</span> 分）`;
+            document.getElementById('chk-wait-fee').textContent = `$${timeFees.preWaitFee}`;
+
+            document.getElementById('chk-midstop-detail').innerHTML = `中途上下車停等（累計 <span class="font-num-serif">${timeFees.midStopMins}</span> 分）`;
+            document.getElementById('chk-midstop-fee').textContent = `$${timeFees.midStopFee}`;
+
+            const rebateRow = document.getElementById('chk-rebate-row');
+            if (state.bookingType === 'store' && distRes.rebate > 0) {
+                rebateRow.classList.remove('hidden');
+                rebateRow.classList.add('flex');
+                document.getElementById('chk-rebate-label').textContent = '店家回金（參考/紀錄）';
+                document.getElementById('chk-rebate-amount').textContent = `$${distRes.rebate}`;
+            } else {
+                rebateRow.classList.add('hidden');
+                rebateRow.classList.remove('flex');
+            }
+
+            currentCheckoutTotal = distRes.fare + timeFees.totalTimeFee + extraFee;
+            document.getElementById('chk-total-fare').textContent = currentCheckoutTotal;
+            calculateChange();
+        }
+
+        function setExactPaid() {
+            document.getElementById('input-paid').value = currentCheckoutTotal;
+            calculateChange();
+        }
+
+        function setPaidAmount(amount) {
+            document.getElementById('input-paid').value = amount;
+            calculateChange();
+        }
+
+        function addPaidAmount(amount) {
+            const cur = parseInt(document.getElementById('input-paid').value) || 0;
+            document.getElementById('input-paid').value = cur + amount;
+            calculateChange();
+        }
+
+        function calculateChange() {
+            const paidRaw = document.getElementById('input-paid').value;
+            const labelEl = document.getElementById('change-status-label');
+            const amtEl = document.getElementById('chk-change-amount');
+
+            if (paidRaw === '') {
+                labelEl.textContent = '應找零錢';
+                amtEl.textContent = 'NT$ 0';
+                amtEl.className = 'font-num-serif text-2xl font-extrabold text-eye-muted';
+                return;
+            }
+            const paid = parseInt(paidRaw) || 0;
+            const diff = paid - currentCheckoutTotal;
+
+            if (diff < 0) {
+                labelEl.textContent = '尚差金額';
+                amtEl.textContent = `還差 $${Math.abs(diff)}`;
+                amtEl.className = 'font-num-serif text-2xl font-extrabold text-eye-rose';
+            } else {
+                labelEl.textContent = '應找零錢';
+                amtEl.textContent = `NT$ ${diff}`;
+                amtEl.className = 'font-num-serif text-2xl font-extrabold text-eye-sage';
+            }
+        }
+
+        function buildReportText(distRes, timeFees, totalFare) {
+            const kmText = distRes.rawKm > 0
+                ? (Number.isInteger(distRes.rawKm) ? String(distRes.rawKm) : distRes.rawKm.toFixed(1))
+                : String(distRes.billedKm);
+            const totalWaitMins = timeFees.overtimeMins + timeFees.midStopMins;
+            const parts = [kmText, String(totalFare)];
+            if (state.isHighway) parts.push('高');
+            if (totalWaitMins > 0) parts.push(`等${totalWaitMins}`);
+            if (state.bookingType === 'store') parts.push('店', `回${distRes.rebate || 0}`);
+            if (state.dispatcherName) {
+                parts.unshift(state.dispatcherName);
+            }
+            return parts.join('/');
+        }
+
+        async function copyTextToClipboard(text) {
+            try {
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    await navigator.clipboard.writeText(text);
+                    return true;
+                }
+            } catch (e) {}
+
+            try {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.focus();
+                ta.select();
+                const ok = document.execCommand('copy');
+                document.body.removeChild(ta);
+                return ok;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        // 完成結帳：自動複製格式並跳出轉頭看遺漏物品視窗
+        async function completeCheckout() {
+            const rawDist = document.getElementById('input-distance').value;
+            const distRes = calculateDistanceFare(rawDist);
+            const timeFees = getTimeFees();
+            const paid = parseInt(document.getElementById('input-paid').value) || currentCheckoutTotal;
+            const reportText = buildReportText(distRes, timeFees, currentCheckoutTotal);
+
+            // 資料收集判斷要在重設前抓 GPS 里程與手動旗標
+            const manualKm = Math.max(0, parseFloat(rawDist) || 0);
+            const gpsKm = (state.gpsEnabled && state.gpsDistanceKm > 0)
+                ? parseFloat(state.gpsDistanceKm.toFixed(3)) : null;
+            pendingDataEmail = null;
+            if (emailTestConfig.enabled && distanceTypedByDriver && manualKm > 1) {
+                const diffKm = gpsKm !== null ? parseFloat((manualKm - gpsKm).toFixed(3)) : null;
+                const diffPct = (gpsKm !== null && gpsKm > 0)
+                    ? `${((manualKm - gpsKm) / gpsKm * 100).toFixed(2)}%` : '—';
+                const nowStr = new Date().toLocaleString('zh-TW', { hour12: false });
+                pendingDataEmail = {
+                    to: emailTestConfig.to || '',
+                    subject: `里程資料 ${manualKm}km（GPS ${gpsKm !== null ? gpsKm + 'km' : '無'}）`,
+                    body: [
+                        '行程資料收集（手動輸入里程）',
+                        `時間：${nowStr}`,
+                        `回報：${reportText}`,
+                        `GPS里程：${gpsKm !== null ? gpsKm + ' km' : '無（GPS未開或無里程）'}`,
+                        `手動里程：${manualKm} km`,
+                        `差異：${diffKm !== null ? diffKm + ' km（' + diffPct + '）' : '—'}`
+                    ].join('\n')
+                };
+            }
+
+            await copyTextToClipboard(reportText);
+
+            const modeLabelMap = { reserved: '預約', ondemand: '隨時', store: '店家' };
+            const record = {
+                id: Date.now(),
+                time: new Date().toLocaleTimeString('zh-TW', { hour12: false, hour: '2-digit', minute: '2-digit' }),
+                dispatcher: state.dispatcherName || '',
+                bookingType: modeLabelMap[state.bookingType] || '預約',
+                isHighway: state.isHighway,
+                rebate: distRes.rebate || 0,
+                rawKm: distRes.rawKm,
+                billedKm: distRes.billedKm,
+                overtimeMins: timeFees.overtimeMins,
+                midStopMins: timeFees.midStopMins,
+                totalFare: currentCheckoutTotal,
+                paid: paid,
+                change: Math.max(0, paid - currentCheckoutTotal),
+                report: reportText
+            };
+
+            const list = getHistoryList();
+            list.unshift(record);
+            localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, 100)));
+
+            document.getElementById('input-distance').value = '';
+            document.getElementById('input-extra-fee').value = '0';
+            document.getElementById('input-paid').value = '';
+
+            executeResetTrip(false);
+            updateHeaderStats();
+
+            document.getElementById('copied-preview-text').textContent = pendingDataEmail
+                ? `已複製：${reportText}（按下方按鈕後打開郵件寄出資料）`
+                : `已複製：${reportText}`;
+            distanceTypedByDriver = false;
+            gpsAutofillKm = null;
+            document.getElementById('left-behind-modal').classList.remove('hidden');
+        }
+
+        function closeLeftBehindModal() {
+            document.getElementById('left-behind-modal').classList.add('hidden');
+            showToast('已準備下一趟');
+            if (pendingDataEmail) {
+                const mail = pendingDataEmail;
+                pendingDataEmail = null;
+                const url = `mailto:${encodeURIComponent(mail.to)}?subject=${encodeURIComponent(mail.subject)}&body=${encodeURIComponent(mail.body)}`;
+                window.location.href = url;
+            }
+        }
+
+        function formatMMSS(sec) {
+            const m = Math.floor(sec / 60);
+            const s = Math.floor(sec % 60);
+            return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        }
+
+        function renderStage() {
+            const stages = ['stage-waiting', 'stage-riding', 'stage-checkout-step1', 'stage-checkout-step2'];
+            stages.forEach(id => document.getElementById(id).classList.add('hidden'));
+
+            renderTopBoxes();
+
+            const timeFees = getTimeFees();
+            const cfg = getActiveModeConfig();
+
+            if (state.stage === 'waiting') {
+                document.getElementById('stage-waiting').classList.remove('hidden');
+
+                const btnRes = document.getElementById('btn-type-reserved');
+                const btnOnd = document.getElementById('btn-type-ondemand');
+                const btnSto = document.getElementById('btn-type-store');
+                const hintEl = document.getElementById('mode-rate-hint');
+
+                btnRes.className = 'px-3 py-2 rounded-xl border flex items-center justify-between transition bg-eye-card border-eye-border text-eye-muted';
+                btnOnd.className = 'px-3 py-2 rounded-xl border flex items-center justify-between transition bg-eye-card border-eye-border text-eye-muted';
+                btnSto.className = 'px-3 py-2 rounded-xl border flex items-center justify-between transition bg-eye-card border-eye-border text-eye-muted';
+
+                if (state.bookingType === 'reserved') {
+                    btnRes.className = 'px-3 py-2 rounded-xl border flex items-center justify-between transition bg-eye-amberBg border-eye-amber text-eye-text';
+                    hintEl.innerHTML = `預約緩衝 <span class="font-num-serif">${ratesConfig.reserved.bufferMins}</span> 分 · 超時 <span class="font-num-serif">$${ratesConfig.reserved.waitPerMinFee}</span>/分`;
+                } else if (state.bookingType === 'ondemand') {
+                    btnOnd.className = 'px-3 py-2 rounded-xl border flex items-center justify-between transition bg-[#1E2731] border-eye-slateBlue text-eye-text';
+                    hintEl.innerHTML = `隨時緩衝 <span class="font-num-serif">${ratesConfig.ondemand.bufferMins}</span> 分 · 超時 <span class="font-num-serif">$${ratesConfig.ondemand.waitPerMinFee}</span>/分`;
+                } else {
+                    btnSto.className = 'px-3 py-2 rounded-xl border flex items-center justify-between transition bg-eye-sageBg border-eye-sage text-eye-text';
+                    hintEl.innerHTML = `店家 <span class="font-num-serif">${ratesConfig.store.baseLabel}</span> · 緩衝 <span class="font-num-serif">${ratesConfig.store.bufferMins}</span> 分`;
+                }
+
+                document.getElementById('wait-timer-display').textContent = formatMMSS(state.preWaitSeconds);
+                document.getElementById('wait-overtime-mins').innerHTML = `超時 <span class="font-num-serif">${timeFees.overtimeMins}</span> 分鐘`;
+
+                const badgeEl = document.getElementById('wait-buffer-badge');
+                const earlyTag = timeFees.earlyBufferMins > 0 ? `（含提早+${timeFees.earlyBufferMins}分）` : '';
+                if (state.preWaitSeconds <= timeFees.totalBufferSec) {
+                    badgeEl.innerHTML = `緩衝剩餘 <span class="font-num-serif">${formatMMSS(timeFees.totalBufferSec - state.preWaitSeconds)}</span>${earlyTag}`;
+                    badgeEl.className = 'text-xs px-2 py-0.5 rounded-md bg-eye-elevated text-eye-amber font-medium';
+                } else {
+                    badgeEl.innerHTML = `已超時（每滿1分 <span class="font-num-serif">$${timeFees.perMinFee}</span>）`;
+                    badgeEl.className = 'text-xs px-2 py-0.5 rounded-md bg-eye-roseBg text-eye-rose font-bold';
+                }
+
+                document.getElementById('btn-toggle-prewait-text').textContent =
+                    state.preWaitRunning ? '暫停計時' : '開始計時';
+
+            } else if (state.stage === 'riding') {
+                document.getElementById('stage-riding').classList.remove('hidden');
+
+                const liveFare = getLiveRidingFare();
+                document.getElementById('ride-live-total-fare').textContent = `$${liveFare.total}`;
+                document.getElementById('ride-live-fare-sub').textContent =
+                    `里程 $${liveFare.distFare} · 時間 $${liveFare.timeFare}（超時${liveFare.overtimeMins}分 + 中途${liveFare.midStopMins}分）`;
+
+                document.getElementById('highway-badge').classList.toggle('hidden', !state.isHighway);
+                document.getElementById('ride-elapsed-display').textContent = formatMMSS(state.rideSeconds);
+                document.getElementById('ride-time-breakdown').innerHTML = `目前時間費 $<span id="ride-total-time-fee">${timeFees.totalTimeFee}</span>（超時<span class="font-num-serif">${timeFees.overtimeMins}</span>分 + 中途<span class="font-num-serif">${timeFees.midStopMins}</span>分）`;
+
+                if (state.bookingType === 'store') {
+                    const sCfg = ratesConfig.store;
+                    document.getElementById('ride-base-title').innerHTML = `店家 <span class="font-num-serif">3</span>km內 <span id="ride-base-price" class="text-eye-text font-bold">$${sCfg.threeKmFare}</span>（回金$${sCfg.threeKmRebate}）`;
+                    document.getElementById('ride-over-rule').innerHTML = `破<span class="font-num-serif">28km</span> <span class="font-num-serif text-eye-text">$${sCfg.over28Start}/$${sCfg.over28Step}（回$${sCfg.over28Rebate}）</span> · 破<span class="font-num-serif">48km</span> <span class="font-num-serif text-eye-text">$${sCfg.over48Start}/$${sCfg.over48Step}（回$${sCfg.over48Rebate}）</span>`;
+                    document.getElementById('ride-extra-rule').innerHTML = `基準 <span class="font-num-serif">${sCfg.baseLabel}</span> · 緩衝 <span class="font-num-serif">${sCfg.bufferMins}</span> 分 · 精度+10% · 里程+1.5%`;
+                    document.getElementById('passenger-wait-note').innerHTML = `停等／超時 $${sCfg.waitPerMinFee}/分（未滿1分不計·合計未滿$10不收）`;
+                } else {
+                    document.getElementById('ride-base-title').innerHTML = `基本里程（<span class="font-num-serif">${cfg.minKm}</span>km內 <span id="ride-base-price" class="text-eye-text font-bold">$${cfg.minKmFee}</span>）`;
+                    document.getElementById('ride-over-rule').innerHTML = `超過後 <span class="font-num-serif text-eye-text">$${cfg.baseFee} + $${cfg.perKmFee}/km</span>（公里數無條件進位）`;
+                    document.getElementById('ride-extra-rule').textContent = 'GPS精度放寬+10% · 有效里程補償+1.5%';
+                    const mLabel = state.bookingType === 'reserved' ? '預約' : '隨時';
+                    const earlyStr = timeFees.earlyBufferMins > 0 ? `+提早${timeFees.earlyBufferMins}分` : '';
+                    document.getElementById('passenger-wait-note').innerHTML = `停等／超時 $${cfg.waitPerMinFee}/分（未滿1分不計·合計未滿$10不收） · ${mLabel}緩衝 <span class="font-num-serif">${cfg.bufferMins}</span> 分${earlyStr}`;
+                }
+
+                const dot = document.getElementById('ride-status-dot');
+                const title = document.getElementById('ride-status-title');
+                const activeBar = document.getElementById('midstop-active-bar');
+                const btnMid = document.getElementById('btn-midstop-toggle');
+                const btnMidText = document.getElementById('btn-midstop-text');
+
+                if (state.midStopRunning) {
+                    dot.className = 'w-2 h-2 rounded-full bg-eye-amber animate-pulse';
+                    title.textContent = '中途停等中';
+                    title.className = 'text-xs font-bold text-eye-amber';
+                    activeBar.classList.remove('hidden');
+                    document.getElementById('midstop-timer-display').textContent = formatMMSS(state.midStopSeconds);
+
+                    btnMid.className = 'w-full py-3 px-4 rounded-2xl bg-eye-amberBg border-2 border-eye-amber text-eye-text font-bold text-sm flex items-center justify-center gap-2 transition';
+                    btnMidText.innerHTML = '客人回車上（結束本次停等）';
+                } else {
+                    dot.className = 'w-2 h-2 rounded-full bg-eye-sage';
+                    title.textContent = '行程進行中';
+                    title.className = 'text-xs font-bold text-eye-sage';
+                    activeBar.classList.add('hidden');
+
+                    btnMid.className = 'w-full py-3 px-4 rounded-2xl bg-eye-card hover:bg-eye-elevated border border-eye-amber/60 text-eye-text font-bold text-sm flex items-center justify-center gap-2 transition';
+                    btnMidText.innerHTML = `客人中途上下車（累計 <span class="font-num-serif" id="midstop-mins-badge">${timeFees.midStopMins}</span> 分）`;
+                }
+
+            } else if (state.stage === 'checkout_step1') {
+                document.getElementById('stage-checkout-step1').classList.remove('hidden');
+                previewStep1Distance();
+                updateTripSummaryBox();
+
+            } else if (state.stage === 'checkout_step2') {
+                document.getElementById('stage-checkout-step2').classList.remove('hidden');
+            }
+        }
+
+        function openAccountAndRatesModal(initialTab) {
+            renderHistoryList();
+            switchMainModalTab(initialTab || 'history');
+            document.getElementById('account-rates-modal').classList.remove('hidden');
+        }
+
+        function closeAccountAndRatesModal() {
+            document.getElementById('account-rates-modal').classList.add('hidden');
+        }
+
+        function switchMainModalTab(tab) {
+            const tabHist = document.getElementById('main-tab-history');
+            const tabRates = document.getElementById('main-tab-rates');
+            const panelHist = document.getElementById('panel-main-history');
+            const panelRates = document.getElementById('panel-main-rates');
+
+            if (tab === 'rates') {
+                tabRates.className = 'py-2 rounded-xl text-xs font-bold bg-eye-amberBg border border-eye-amber text-eye-amber';
+                tabHist.className = 'py-2 rounded-xl text-xs font-bold bg-eye-elevated border border-eye-border text-eye-muted';
+                panelHist.classList.add('hidden');
+                panelRates.classList.remove('hidden');
+                loadEmailTestConfig();
+                switchRateTab(state.bookingType || 'reserved');
+            } else {
+                tabHist.className = 'py-2 rounded-xl text-xs font-bold bg-eye-sageBg border border-eye-sage text-eye-sage';
+                tabRates.className = 'py-2 rounded-xl text-xs font-bold bg-eye-elevated border border-eye-border text-eye-muted';
+                panelRates.classList.add('hidden');
+                panelHist.classList.remove('hidden');
+                renderHistoryList();
+            }
+        }
+
+        function switchRateTab(tab) {
+            activeRateTab = tab;
+            ['reserved', 'ondemand', 'store'].forEach(t => {
+                const el = document.getElementById(`rate-tab-${t}`);
+                if (t === tab) {
+                    el.className = 'py-2 rounded-xl text-xs font-bold bg-eye-amberBg border border-eye-amber text-eye-amber';
+                } else {
+                    el.className = 'py-2 rounded-xl text-xs font-bold bg-eye-elevated border border-eye-border text-eye-muted';
+                }
+            });
+
+            const stdForm = document.getElementById('rate-form-standard');
+            const storeForm = document.getElementById('rate-form-store');
+            const stdActions = document.getElementById('rate-standard-actions');
+
+            if (tab === 'store') {
+                stdForm.classList.add('hidden');
+                stdActions.classList.add('hidden');
+                storeForm.classList.remove('hidden');
+                const s = ratesConfig.store;
+                document.getElementById('cfg-store-base-label').value = s.baseLabel;
+                document.getElementById('cfg-store-3km-fare').value = s.threeKmFare;
+                document.getElementById('cfg-store-3km-rebate').value = s.threeKmRebate;
+                document.getElementById('cfg-store-28-start').value = s.over28Start;
+                document.getElementById('cfg-store-28-step').value = s.over28Step;
+                document.getElementById('cfg-store-28-rebate').value = s.over28Rebate;
+                document.getElementById('cfg-store-48-start').value = s.over48Start;
+                document.getElementById('cfg-store-48-step').value = s.over48Step;
+                document.getElementById('cfg-store-48-rebate').value = s.over48Rebate;
+                document.getElementById('cfg-store-buffer-min').value = s.bufferMins;
+                document.getElementById('cfg-store-wait-per-min').value = s.waitPerMinFee;
+            } else {
+                storeForm.classList.add('hidden');
+                stdForm.classList.remove('hidden');
+                stdActions.classList.remove('hidden');
+                const c = ratesConfig[tab];
+                document.getElementById('cfg-min-fee').value = c.minKmFee;
+                document.getElementById('cfg-min-km').value = c.minKm;
+                document.getElementById('cfg-base-fee').value = c.baseFee;
+                document.getElementById('cfg-per-km').value = c.perKmFee;
+                document.getElementById('cfg-buffer-min').value = c.bufferMins;
+                document.getElementById('cfg-wait-per-min').value = c.waitPerMinFee;
+            }
+        }
+
+        function saveRatesFromModal() {
+            if (activeRateTab === 'store') {
+                ratesConfig.store = {
+                    baseLabel: (document.getElementById('cfg-store-base-label').value || '90/20').trim(),
+                    threeKmFare: Math.max(0, parseInt(document.getElementById('cfg-store-3km-fare').value) || 140),
+                    threeKmRebate: Math.max(0, parseInt(document.getElementById('cfg-store-3km-rebate').value) || 0),
+                    over28Start: Math.max(0, parseInt(document.getElementById('cfg-store-28-start').value) || 140),
+                    over28Step: Math.max(0, parseInt(document.getElementById('cfg-store-28-step').value) || 20),
+                    over28Rebate: Math.max(0, parseInt(document.getElementById('cfg-store-28-rebate').value) || 0),
+                    over48Start: Math.max(0, parseInt(document.getElementById('cfg-store-48-start').value) || 190),
+                    over48Step: Math.max(0, parseInt(document.getElementById('cfg-store-48-step').value) || 20),
+                    over48Rebate: Math.max(0, parseInt(document.getElementById('cfg-store-48-rebate').value) || 0),
+                    bufferMins: Math.max(0, parseInt(document.getElementById('cfg-store-buffer-min').value) || 0),
+                    waitPerMinFee: Math.max(0, parseInt(document.getElementById('cfg-store-wait-per-min').value) || 5)
+                };
+            } else {
+                ratesConfig[activeRateTab] = {
+                    minKmFee: Math.max(0, parseInt(document.getElementById('cfg-min-fee').value) || 100),
+                    minKm: Math.max(0.5, parseFloat(document.getElementById('cfg-min-km').value) || 2),
+                    baseFee: Math.max(0, parseInt(document.getElementById('cfg-base-fee').value) || 60),
+                    perKmFee: Math.max(0, parseInt(document.getElementById('cfg-per-km').value) || 20),
+                    bufferMins: Math.max(0, parseInt(document.getElementById('cfg-buffer-min').value) || 0),
+                    waitPerMinFee: Math.max(0, parseInt(document.getElementById('cfg-wait-per-min').value) || 5)
+                };
+            }
+
+            saveRatesConfig();
+            renderStage();
+            if (state.stage === 'checkout_step2') recalcStep2Total();
+            closeAccountAndRatesModal();
+            showToast('已儲存並套用收費標準');
+        }
+
+        function resetDefaultRates() {
+            ratesConfig = getDefaultRatesConfig();
+            saveRatesConfig();
+            switchRateTab(activeRateTab);
+            renderStage();
+            if (state.stage === 'checkout_step2') recalcStep2Total();
+            showToast('已恢復預設收費標準');
+        }
+
+        function openConfirmReset() {
+            document.getElementById('confirm-reset-modal').classList.remove('hidden');
+        }
+
+        function closeConfirmReset() {
+            document.getElementById('confirm-reset-modal').classList.add('hidden');
+        }
+
+        function executeResetTrip(notify) {
+            distanceTypedByDriver = false;
+            gpsAutofillKm = null;
+            stopWebGpsWatch();
+            state = {
+                stage: 'waiting',
+                dispatcherName: state.dispatcherName,
+                bookingType: state.bookingType,
+                isHighway: false,
+                highwayFee: 0,
+                preWaitSeconds: 0,
+                earlyBufferSeconds: 0,
+                preWaitRunning: false,
+                rideSeconds: 0,
+                rideRunning: false,
+                midStopSeconds: 0,
+                midStopRunning: false,
+                lastTickTimestamp: null,
+                gpsEnabled: state.gpsEnabled,
+                gpsTracking: false,
+                gpsDistanceKm: 0,
+                lastGpsPoint: null,
+                boardTimeStr: '--:--',
+                alightTimeStr: '--:--'
+            };
+            saveState();
+            renderTopBoxes();
+            renderStage();
+            closeConfirmReset();
+            if (notify) showToast('已歸零並重設本趟');
+        }
+
+        function getHistoryList() {
+            try {
+                return JSON.parse(localStorage.getItem(HISTORY_KEY)) || [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function updateHeaderStats() {
+            const list = getHistoryList();
+            const total = list.reduce((sum, item) => sum + (item.totalFare || 0), 0);
+            document.getElementById('header-trip-count').textContent = `${list.length}筆`;
+            document.getElementById('header-total-income').textContent = `$${total.toLocaleString()}`;
+            document.getElementById('modal-total-income').textContent = `$${total.toLocaleString()}`;
+        }
+
+        function renderHistoryList() {
+            const list = getHistoryList();
+            const container = document.getElementById('history-list');
+            updateHeaderStats();
+
+            if (list.length === 0) {
+                container.innerHTML = `<div class="text-center py-8 text-xs text-eye-muted">尚無結帳紀錄</div>`;
+            } else {
+                container.innerHTML = list.map(item => `
+                    <div class="bg-eye-bg border border-eye-border rounded-xl p-3 flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="text-xs flex items-center gap-1.5 flex-wrap">
+                                <span class="px-1.5 py-0.5 rounded bg-eye-elevated text-eye-text">${item.bookingType}</span>
+                                ${item.dispatcher ? `<span class="px-1.5 py-0.5 rounded bg-eye-amberBg text-eye-amber font-bold">${item.dispatcher}</span>` : ''}
+                                <span class="font-num-serif text-eye-muted">${item.time}</span>
+                            </div>
+                            <div class="text-[11px] font-num-serif text-eye-sage mt-1 truncate">${item.report || ''}</div>
+                        </div>
+                        <div class="text-right shrink-0">
+                            <div class="font-num-serif text-base font-bold text-eye-amber">$${item.totalFare}</div>
+                            <div class="text-[10px] font-num-serif text-eye-muted">收$${item.paid} 找$${item.change}</div>
+                        </div>
+                    </div>
+                `).join('');
+            }
+        }
+
+        function clearHistory() {
+            localStorage.removeItem(HISTORY_KEY);
+            renderHistoryList();
+            showToast('已清空今日帳務紀錄');
+        }
+
+        let toastTimer = null;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-msg').textContent = msg;
+            toast.classList.remove('opacity-0', '-translate-y-2');
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('opacity-0', '-translate-y-2');
+            }, 2000);
+        }
+    </script>
+</body>
+</html>
