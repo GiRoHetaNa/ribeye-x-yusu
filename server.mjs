@@ -252,8 +252,9 @@ async function refresh(){
   var fromItems = [{id:'',name:'全部'}].concat(data.senders.map(function(x){return {id:x.id,name:x.name};}));
   setOpts('fromSel', fromItems);
   // person dropdown: only senders seen in the source group
+  window.__personNames = {};
   var persons = data.senders.filter(function(x){ return !CFG.sourceChatId || (x.chats||[]).indexOf(CFG.sourceChatId)>=0; })
-    .map(function(x){ var nm = (x.name && x.name!==x.id) ? x.name : ('ID '+x.id.slice(0,10)+'…'); return {id:x.id, name: nm + (x.lastText ? ('｜'+x.lastText) : '')}; });
+    .map(function(x){ var nm = (x.name && x.name!==x.id) ? x.name : ('ID '+x.id.slice(0,10)+'…'); window.__personNames[x.id]=nm; return {id:x.id, name: nm}; });
   setOpts('personSel', persons, CFG.targetFromMid || undefined);
   if(CFG.sourceChatId) document.getElementById('srcSel').value = CFG.sourceChatId;
   if(CFG.claimChatId) document.getElementById('claimSel').value = CFG.claimChatId;
@@ -292,7 +293,7 @@ window.estimate = async function(i){
 };
 function selName(id){ var s=document.getElementById(id); return s.options[s.selectedIndex] ? s.options[s.selectedIndex].text : ''; }
 document.getElementById('srcBtn').onclick = function(){ var s=document.getElementById('srcSel'); if(!s.value){alert('先選群組');return;} postCfg({sourceChatId:s.value, sourceChatName:selName('srcSel')}); };
-document.getElementById('personBtn').onclick = function(){ var s=document.getElementById('personSel'); if(!s.value){alert('先選人物');return;} postCfg({targetFromMid:s.value, targetFromName:selName('personSel')}); };
+document.getElementById('personBtn').onclick = function(){ var s=document.getElementById('personSel'); if(!s.value){alert('先選人物');return;} postCfg({targetFromMid:s.value, targetFromName:(window.__personNames||{})[s.value]||''}); };
 document.getElementById('claimBtn').onclick = function(){ var s=document.getElementById('claimSel'); if(!s.value){alert('先選群組');return;} postCfg({claimChatId:s.value, claimChatName:selName('claimSel')}); };
 document.getElementById('reportBtn').onclick = function(){ var s=document.getElementById('reportSel'); if(!s.value){alert('先選群組');return;} postCfg({reportChatId:s.value, reportChatName:selName('reportSel')}); };
 document.getElementById('sendChat').onchange = function(){ window.__sendTouched = true; };
